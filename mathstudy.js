@@ -8,7 +8,11 @@
   const tex = (source, displayMode = false) => window.katex.renderToString(source, {
     output: "mathml", displayMode, trust: false, strict: "error"
   });
-  const text = value => value.split("$").map((part, i) => i % 2 ? tex(part) : esc(part)).join("");
+  const inline = value => value.split("$").map((part, i) => i % 2 ? tex(part) : esc(part)).join("");
+  // "$$...$$" is display math; single "$...$" is inline math.
+  const text = value => value.split("$$").map((part, i) => i % 2 ? `<span class="math-display">${tex(part, true)}</span>` : inline(part)).join("");
+  const steps = items => `<ol class="math-steps">${items.map(step => `<li>${text(step)}</li>`).join("")}</ol>`;
+  const answer = value => Array.isArray(value) ? steps(value) : `<p>${text(value)}</p>`;
   const colors = ["math-series-one", "math-series-two", "math-series-three", "math-series-four"];
   const number = value => Number(value.toPrecision(3)).toString();
 
@@ -43,13 +47,28 @@
   }
 
   function practice(items) {
-    return `<section class="math-practice"><h4>Practice</h4><p>Try each question before opening a hint or the worked answer.</p>${items.map((item, i) =>
-      `<article><h5><span class="math-level">${i === 0 ? "01 · Check the idea" : i === 1 ? "02 · Apply it" : `${String(i + 1).padStart(2, "0")} · Stretch`}</span>${text(item.title)}</h5><p>${text(item.question)}</p><details><summary>Hint</summary><p>${text(item.hint)}</p></details><details><summary>Worked answer</summary><p>${text(item.answer)}</p></details></article>`
+    return `<section class="math-practice"><h4>Practice: interview and real-world questions</h4><p>Work each question on paper before opening a hint or the worked answer.</p>${items.map((item, i) =>
+      `<article><h5><span class="math-level">${String(i + 1).padStart(2, "0")} · ${esc(item.tag || "Practice")}</span>${text(item.title)}</h5><p>${text(item.question)}</p><details><summary>Hint</summary><p>${text(item.hint)}</p></details><details><summary>Worked answer</summary>${answer(item.answer)}</details></article>`
     ).join("")}</section>`;
   }
 
+  function examples(item) {
+    return `<h4>Worked examples</h4>${item.examples.map((ex, i) =>
+      `<article class="math-example"><h5><span class="math-level">Example ${i + 1} · ${esc(ex.tag)}</span>${text(ex.title)}</h5><p class="math-problem"><strong>Problem.</strong> ${text(ex.problem)}</p>${steps(ex.steps)}<p class="math-result"><strong>Result.</strong> ${text(ex.result)}</p></article>`
+    ).join("")}`;
+  }
+
+  function interview(item) {
+    const hints = item.hints.map((hint, i) => `<details><summary>Hint ${i + 1}</summary><p>${text(hint)}</p></details>`).join("");
+    const followups = item.followups.map((f, i) =>
+      `<article><h5><span class="math-level">Follow-up ${i + 1}</span>${text(f.question)}</h5><details><summary>Answer</summary>${answer(f.answer)}</details></article>`
+    ).join("");
+    return `<div class="math-lesson math-interview"><p class="math-meta"><span class="math-badge${item.difficulty === "Hardest" ? " math-badge-top" : ""}">${esc(item.difficulty)}</span><span>${esc(item.topic)}</span><span>${esc(item.where)}</span></p><section class="math-question"><h4>Question</h4><p>${text(item.question)}</p></section><section class="math-practice"><h4>Progressive hints</h4>${hints}<details class="math-solution"><summary>Full solution</summary>${steps(item.solution)}<p class="math-result"><strong>Answer.</strong> ${text(item.answer)}</p><p><strong>Sanity check.</strong> ${text(item.check)}</p></details></section><section class="math-practice"><h4>Follow-ups the interviewer may ask</h4>${followups}</section><aside class="math-takeaway"><strong>What the interviewer is testing:</strong> ${text(item.pitfalls)}</aside></div>`;
+  }
+
   function render(item) {
-    return `<div class="math-lesson"><p class="math-intro">${text(item.intro)}</p><div class="math-equation">${tex(item.formula, true)}</div>${item.visual ? visual(item.visual) : ""}<h4>Worked example</h4><p>${text(item.example)}</p><aside class="math-takeaway"><strong>Watch for:</strong> ${text(item.takeaway)}</aside>${practice(item.practice)}</div>`;
+    if (item.kind === "interview") return interview(item);
+    return `<div class="math-lesson"><p class="math-intro">${text(item.intro)}</p><div class="math-equation">${tex(item.formula, true)}</div>${item.visual ? visual(item.visual) : ""}${examples(item)}<aside class="math-takeaway"><strong>Watch for:</strong> ${text(item.takeaway)}</aside>${practice(item.practice)}</div>`;
   }
 
   window.StudyMath = { render };

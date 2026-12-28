@@ -40,6 +40,7 @@ def render(data, out_path, urls_path):
             "vendor/katex/katex.min.js", "mathstudy.js", "math-lessons/foundations.js",
             "math-lessons/linear.js", "math-lessons/calculus.js",
             "math-lessons/probability.js", "math-lessons/applications.js",
+            "math-lessons/interview.js",
         ],
     }
     # "<" is escaped so the JSON can never close its <script> block.

@@ -130,6 +130,21 @@ ul{margin:0}
 .math-practice details{border-top:1px solid var(--ln)}
 .math-practice details summary{cursor:pointer;color:var(--ac);font-size:.9rem;padding:8px 0}
 .math-practice details p{padding:0 0 8px}
+.math-example{border:1px solid var(--ln);border-inline-start:3px solid var(--ok);border-radius:8px;background:var(--sf);padding:12px 14px;margin:10px 0 14px}
+.math-example h5,.math-interview h5{font-size:1rem;margin:0 0 8px}
+.math-problem{background:var(--sf2);border-radius:6px;padding:8px 10px}
+.math-steps{list-style:none;counter-reset:step;padding-inline-start:0;margin:8px 0 12px}
+.math-steps li{counter-increment:step;position:relative;margin:0 0 8px;line-height:1.6;padding-inline-start:1.9em}
+.math-steps li::before{content:counter(step) ".";position:absolute;inset-inline-start:0;color:var(--ac);font-weight:600}
+.math-result{border-top:1px dashed var(--ln);padding-top:8px}
+.math-lesson .math-display{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:6px 0;margin:0}
+.math-lesson .math-display math{font-size:1.05em}
+.math-lesson :is(p,li,h5){max-width:100%;overflow-x:auto;overflow-y:hidden}
+.math-meta{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:.875rem;color:var(--mu)}
+.math-badge{font-weight:600;font-size:.75rem;color:var(--wa);border:1px solid var(--wa);border-radius:10px;padding:1px 8px}
+.math-badge-top{color:var(--no);border-color:var(--no)}
+.math-question{border:1px solid var(--ln);border-inline-start:3px solid var(--ac);border-radius:8px;background:var(--sf);padding:4px 14px 12px}
+.math-solution[open]{padding-bottom:6px}
 .it.flash{animation:fl 1.6s ease-out}
 @keyframes fl{from{background:var(--hl)}to{background:transparent}}
 @media(prefers-reduced-motion:reduce){.it.flash{animation:none;background:var(--hl)}}

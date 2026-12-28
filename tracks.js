@@ -27,8 +27,8 @@ window.STUDY_TRACKS = {
   "first": "Refresher: notation, functions and algebra",
   "href": "./math.html",
   "title": "Mathematics for machine learning",
-  "topics": 22,
-  "total": 258,
+  "topics": 23,
+  "total": 304,
   "unit": "confident"
  },
  "ml-status": {

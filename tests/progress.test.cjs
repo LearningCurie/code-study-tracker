@@ -608,7 +608,8 @@ test("generated pages keep every item, match the shared template and contain no 
       "math-status": [
         "vendor/katex/katex.min.js", "mathstudy.js", "math-lessons/foundations.js",
         "math-lessons/linear.js", "math-lessons/calculus.js",
-        "math-lessons/probability.js", "math-lessons/applications.js"
+        "math-lessons/probability.js", "math-lessons/applications.js",
+        "math-lessons/interview.js"
       ]
     };
     const expected = template.replace("/*DATA*/", () => payload)

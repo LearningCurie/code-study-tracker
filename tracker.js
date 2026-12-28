@@ -5,12 +5,12 @@
   const concepts = window.PYTHON_CONCEPTS;
   const math = window.MATH_LESSONS;
   if (math) {
-    DATA.subtitle = "Learn the math behind machine learning, from reading a formula to explaining how an optimizer or transformer works. Each expandable concept includes a worked example and practice you can finish here.";
+    DATA.subtitle = "Learn the math behind machine learning, from reading a formula to explaining how an optimizer or transformer works. Each concept has detailed worked examples and interview and real-world practice with step-by-step answers, and the route ends with a hard interview problem set.";
     DATA.how = [
-      "Start with the <b>Refresher</b> if notation feels unfamiliar. Open a concept, read the worked example, and try the first question on paper.",
-      "Use <b>Check the idea</b> to test the method, then <b>Apply it</b> to tackle a realistic decision or an interview-style variation.",
-      "Open a hint only when you need a nudge. Compare your reasoning with the worked answer before marking a concept <b>Confident</b>.",
-      "The study route builds from algebra and vectors to probability, optimization, and deep learning. Reading and videos are optional."
+      "Start with the <b>Refresher</b> if notation feels unfamiliar. Open a concept, read both worked examples, and try each practice question on paper before opening its hint.",
+      "Practice questions are tagged <b>Interview</b> (the kind asked at quant firms, big tech and AI labs) or <b>Real world</b> (a decision you would make in ML, data or finance work).",
+      "Compare your reasoning with every step of the worked answer before marking a concept <b>Confident</b>.",
+      "Finish with the <b>Interview problem set</b>: time yourself, open hints one at a time, then check the full solution and follow-ups. Reading and videos are optional."
     ];
     DATA.readLabel = "Further reading (optional)";
     DATA.watchLabel = "Videos (optional)";
