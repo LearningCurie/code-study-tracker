@@ -626,6 +626,7 @@ A: With the default query_then_fetch, each shard scores with its local df and av
 
 === primer | How does a search engine return the top 10 without scoring every match? | 16 min
 goal: Keep the best k results in a size-k min-heap, use WAND's per-term upper bounds to skip documents that cannot enter it, and explain what block-max WAND changed in Lucene and Elasticsearch
+practice: 215
 tag: search-wand | Top-k with WAND
 link: Elastic: Faster retrieval of top hits with block-max WAND | https://www.elastic.co/blog/faster-retrieval-of-top-hits-in-elasticsearch-with-block-max-wand | 15 min. Read 'The end of the tunnel', 'Further improvements' and 'Practical implications': how Lucene 8 adopted WAND, then block-max WAND, and why total hit counts became a lower bound
 link: Lucene WANDScorer source | https://github.com/apache/lucene/blob/main/lucene/core/src/java/org/apache/lucene/search/WANDScorer.java | 10 min. Read only the class comment: the two papers it implements and the three structures (tail heap, lead list, head heap) that hold the cursors
@@ -992,6 +993,7 @@ A: A bitmap: 50,000,000 bits is about 6.25 MB, with O(1) membership tests and wo
 
 === primer | How does a search box suggest the best completions after two keystrokes? | 15 min
 goal: Return the top k weighted completions of a prefix with a trie that stores subtree maxima and a best-first heap, and explain where Lucene uses FSTs and tries over its term dictionary
+practice: 1268
 tag: search-typeahead | Top-k prefix completion
 link: Andrew Gallant: Index 1,600,000,000 keys with automata and Rust | https://burntsushi.net/transducers/#finite-state-machines-as-data-structures | 25 min. Read 'Ordered sets', 'Ordered maps' and 'Construction': how a trie becomes a minimal automaton by sharing suffixes as well as prefixes, and how a transducer attaches values to keys
 link: Redis: Autocomplete with Redis | https://redis.io/docs/latest/develop/ai/search-and-query/advanced-concepts/autocomplete/ | 5 min. FT.SUGADD and FT.SUGGET over a trie of weighted suggestions, including the FUZZY option for one typo

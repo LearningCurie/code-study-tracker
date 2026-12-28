@@ -69,7 +69,7 @@ spaced       day 1: W P T      day 4: P W T      day 11: T W P
 
 ### How this page builds it in
 
-- The **review sets** in this module have no topic labels. Each opens when you have marked every card of the module it follows as done: set 1 after Prefix sums, set 2 after Monotonic stacks, set 3 after Tries, set 4 after Weighted shortest paths, set 5 after Greedy, set 6 after Bits and number theory. A set only uses ideas you have met.
+- The **review sets** have no topic labels. Find their questions next to the chapters that introduce them, with the remaining questions below the classification sprint. Today's session starts offering each set after you mark the cards of its prerequisite module done: Prefix sums, Monotonic stacks, Tries, Weighted shortest paths, Greedy, then Bits and number theory.
 - **Today's session** has one review slot. It offers the oldest problem or card you marked **Brute only** or **Stuck** that has become due (three days after you marked it). When nothing is due and a set is open, it offers the next unsolved problem of the earliest open set. One mixed problem a day spreads the sets out on their own.
 - The hints open one at a time: what to notice, then a nudge, then the key insight, which starts with the **Pattern** line. Name the technique yourself, in writing, before you open anything.
 

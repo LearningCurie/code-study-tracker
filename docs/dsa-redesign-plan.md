@@ -82,12 +82,14 @@ saved like any other item); Done when (acceptance tests and benchmarks); Testing
 
 ## 5. Problems: ladders, review sets and the Later list
 
-- Each technique module has a curated ladder of 6-12 problems split by difficulty, each with a full card. The ladders
-  come from an audit of all 899 tracked problems.
-- Six mixed review sets (about 60 problems, topic hidden until the last hint) open along the route.
+- Curated problems appear directly below the first chapter that assigns them, with their statement, hints, worked
+  solution and status controls. Later chapters can link back without repeating the card or its lab prompt.
+- Six mixed review sets keep topic labels hidden until the last hint. Their questions appear next to the chapters that
+  assign them or next to the classification lab. The session planner still uses the set prerequisites.
 - **Scope cut, made explicitly (breadth, not depth):** the rest of the old tracker's problems keep their ids, statuses
   and difficulty split in a per-module **Later list**, with links to the original problem and to reference solutions
-  but no in-page card yet. Cards for them are the obvious next increment.
+  but no worked solution yet. If a chapter explicitly assigns one of these questions, it appears with that chapter
+  instead of also appearing in the Later list.
 - Nothing is lost: a test asserts that every one of the 899 old ids is still on the page exactly once.
 
 ## 6. UI changes

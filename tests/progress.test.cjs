@@ -657,7 +657,8 @@ test("the DSA guide matches its template, keeps every old problem id once, and i
   const payload = html.match(/<script type="application\/json" id="guide-data">(.*?)<\/script>/s)[1];
   assert.ok(!payload.includes("<"));
   const value = JSON.parse(payload);
-  const version = file => require("node:crypto").createHash("sha256").update(fs.readFileSync(path.join(root, file))).digest("hex").slice(0, 10);
+  const version = file => require("node:crypto").createHash("sha256")
+    .update(fs.readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n")).digest("hex").slice(0, 10);
   const expected = template.replace("/*DATA*/", () => payload)
     .replace("__TITLE__", escapeHtml(value.title)).replace("__DESC__", escapeHtml(value.subtitle))
     .replace("__GCSSV__", version("guide.css")).replace("__CSSV__", version("dsa.css")).replace("__JSV__", version("dsa.js"));
@@ -666,6 +667,14 @@ test("the DSA guide matches its template, keeps every old problem id once, and i
   assert.equal(value.storageKey, "dsa-status");
   assert.match(value.contentDir, /^[a-z0-9-]+$/);
   const items = value.modules.flatMap(m => m.items);
+  const owners = new Map();
+  for (const item of items) {
+    for (const pid of item.questions) {
+      assert.ok(!owners.has(pid), `${pid} must appear under only one chapter`);
+      owners.set(pid, item.id);
+    }
+    for (const pid of item.p) assert.ok(owners.has(pid), `${item.id} references ${pid} before it appears`);
+  }
   const placed = value.modules.flatMap(m => [...m.practice.map(p => p.id), ...m.bank]);
   const ids = [...items.map(i => i.id), ...placed];
   assert.equal(new Set(ids).size, ids.length, "every item and problem appears once");
@@ -685,6 +694,13 @@ test("the DSA guide matches its template, keeps every old problem id once, and i
   const practice = value.modules.flatMap(m => m.practice);
   assert.equal(practice.length, 376, "all curated practice problems are present");
   assert.ok(practice.every(p => p.card === 1), "every curated practice problem has a full solution card");
+  assert.ok(practice.every(p => owners.has(p.id)), "every curated question appears under a chapter");
+  for (const m of value.modules.filter(m => m.items.some(it => it.k !== "build"))) {
+    assert.ok(m.items.some(it => it.questions.length || it.p.length), `${m.key} has a question or a reference to an earlier one`);
+  }
+  assert.equal(owners.get("395"), items.find(i => i.tag === "recur-dc").id, "cross-module question stays in the first chapter");
+  assert.ok(owners.has("70"), "explicitly assigned bank questions appear with their chapter");
+  assert.equal(owners.get("343"), items.find(i => i.tag === "derive-small-cases").id, "lab questions leave the optional bank");
   assert.equal(value.modules.reduce((n, m) => n + m.bank.length, 0), 539, "additional tracked problems remain in Later lists");
   assert.deepEqual(value.stages.flatMap(stage => stage.modules), value.modules.map((_, i) => i), "modules follow stage order");
   for (const stage of value.stages) {
@@ -701,12 +717,24 @@ test("the DSA guide matches its template, keeps every old problem id once, and i
   const prefix = "(window.guideContent=window.guideContent||[]).push(";
   for (const m of value.modules) {
     const js = fs.readFileSync(path.join(root, value.contentDir, m.key + ".js"), "utf8");
-    assert.ok(js.startsWith(prefix) && js.endsWith(");\n"), m.key);
-    const [key, bodies] = JSON.parse(js.slice(prefix.length, -3));
+    assert.ok(js.startsWith(prefix) && js.trimEnd().endsWith(");"), m.key);
+    const [key, bodies] = JSON.parse(js.trimEnd().slice(prefix.length, -2));
     assert.equal(key, m.key);
     assert.equal(m.v, version(path.join(value.contentDir, m.key + ".js")));
-    assert.deepEqual(Object.keys(bodies).sort(), [...m.items.map(i => i.id), ...m.practice.map(p => "p:" + p.id)].sort());
-    for (const it of m.items) assert.ok(it.p.every(id => placed.includes(id)), it.id);
+    assert.deepEqual(Object.keys(bodies).filter(k => !k.startsWith("q:")).sort(), [...m.items.map(i => i.id), ...m.practice.map(p => "p:" + p.id)].sort());
+    for (const it of m.items) {
+      assert.ok([...it.p, ...it.questions].every(id => placed.includes(id)), it.id);
+      if (it.k === "primer" || it.k === "recap") {
+        assert.match(bodies[it.id], /<h4>(Check yourself|Quick check)<\/h4>/, `${it.id} has in-page questions`);
+      }
+    }
+    for (const k of Object.keys(bodies).filter(k => k.startsWith("q:"))) {
+      assert.ok(m.items.some(it => it.id === owners.get(k.slice(2))), `${k} has notes only in its first chapter`);
+    }
+    if (m.key === "method") {
+      assert.match(bodies["q:1929"], /run all eight steps/);
+      assert.ok(m.items.every(it => !bodies[it.id].includes("<b>1929 Concatenation of Array</b>")));
+    }
     for (const p of m.practice) {
       assert.ok(p.t === "mixed" || value.tags[p.pat], m.key + " " + p.id + " links to a primer");
       if (p.card) {

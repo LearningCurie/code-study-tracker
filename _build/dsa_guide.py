@@ -9,8 +9,8 @@ TRACK = dict(
               "Each project includes a specification, measurable checks and one-to-two-hour milestones."),
     routine=[
         "Press <b>Start</b>. Today's session lists about an hour of work: new cards, one problem on an idea you have met, and one review item. It ticks off as you go.",
-        "<b>Cards</b> teach one idea in 10 to 20 minutes, right on this page. Answer <b>Check yourself</b> before revealing, then press <b>Done, next card</b>.",
-        "<b>Problems</b>: read the curated card and original statement, solve it in your editor, then open the hints or hidden solution when needed. Later lists hold extra repetitions with external references.",
+        "<b>Chapters</b> teach one idea at a time. Try the quick checks and lab exercises, then select <b>Done, start practice</b> when the chapter has an attached question.",
+        "<b>Practice here</b> keeps questions, hints, worked solutions where available, and progress in the chapter. Solve before revealing. Repeated questions link to their first appearance; Later lists are optional extras.",
         "Mark problems <b>Solved</b> (you wrote brute force and optimal), <b>Brute only</b> or <b>Stuck</b>. Anything not solved, or marked Needs practice, comes back for review after three days.",
         "<b>Projects</b> have independent milestones; tick them as you build. Go deeper links are optional.",
     ],

@@ -37,6 +37,7 @@ further:
 
 === primer | What does byte-pair encoding actually learn? | 16 min
 goal: Train BPE by hand and in code on a small word-frequency table, and explain why what it learns is an ordered list of merge rules
+practice: 347
 tag: tokens-bpe | BPE merge rules
 link: Sennrich, Haddow and Birch 2016 | https://arxiv.org/abs/1508.07909 | 10 min: §3.2 and Algorithm 1, the original subword BPE with its end-of-word symbol and a 20-line Python learner on the same toy dictionary as this card
 link: AI guide: Tokens and tokenisation | https://learningcurie.github.io/code-study-tracker/ai.html#l-c-tokens-and-tokenisation | About 12 min: The user's side: counting tokens, and why code and other languages cost more

@@ -38,18 +38,14 @@
       byId.set(it.id, it);
       for (let k = 1; k <= (it.ms || 0); k++) milestones.set(it.id + "#m" + k, it);
     });
-    m.practice.forEach((p, i) => probs.set(p.id, { pid: p.id, mi, tier: p.t, i, pat: p.pat, after: p.after === undefined ? -1 : p.after, card: !!p.card, tm: p.tm || 0, lessons: [] }));
-    m.bank.forEach((pid, i) => probs.set(pid, { pid, mi, tier: "bank", i, pat: "", after: -1, card: false, tm: 0, lessons: [] }));
+    m.practice.forEach((p, i) => probs.set(p.id, { pid: p.id, mi, tier: p.t, i, pat: p.pat, after: p.after === undefined ? -1 : p.after, card: !!p.card, tm: p.tm || 0 }));
+    m.bank.forEach((pid, i) => probs.set(pid, { pid, mi, tier: "bank", i, pat: "", after: -1, card: false, tm: 0 }));
   });
-  D.modules.forEach(m => m.items.forEach(it => it.p.forEach(pid => {
-    const p = probs.get(pid);
-    if (p) p.lessons.push(it.id);
-  })));
+  const chapterOf = new Map(order.flatMap(it => it.questions.map(pid => [pid, it])));
+  const reviewAfter = [...new Set([...probs.values()].filter(p => p.tier === "mixed").map(p => p.after))].sort((a, b) => a - b);
   const learnOrder = order.filter(it => it.k !== "build");
   const builds = order.filter(it => it.k === "build");
   const practiced = [...probs.values()].filter(p => p.tier !== "bank");
-  const byPattern = new Map();
-  practiced.forEach(p => { if (p.tier !== "mixed" && D.tags[p.pat]) (byPattern.get(p.pat) || byPattern.set(p.pat, []).get(p.pat)).push(p.pid); });
   const rec = pid => D.problems[pid];
   const isLc = pid => rec(pid).length === 6;
   const pdiff = pid => isLc(pid) ? rec(pid)[1] : "X";
@@ -96,9 +92,10 @@
   };
   function probRow(pid) {
     const p = probs.get(pid), d = pdiff(pid), r = rec(pid);
-    const search = esc((pid + " " + r[0] + " " + D.modules[p.mi].name + " " + (p.tier !== "mixed" && D.tags[p.pat] ? D.tags[p.pat][0] : "")).toLowerCase());
+    const chapter = chapterOf.get(pid);
+    const search = esc((pid + " " + r[0] + " " + D.modules[chapter ? chapter.mi : p.mi].name + " " + (p.tier !== "mixed" && D.tags[p.pat] ? D.tags[p.pat][0] : "")).toLowerCase());
     const head = `<span class="df df-${d}">${esc(isLc(pid) ? DIFF[d] : r[1])}</span>${TIER[p.tier] ? `<span class="tier t-${p.tier}">${TIER[p.tier]}</span>` : ""}`;
-    if (p.tier === "bank") {
+    if (!chapter) {
       return `<li class="pr plain" id="${panchor(pid)}" data-id="${esc(pid)}" data-k="prob" data-f="${d}" data-s="${search}"><div class="ph">` +
         `<span class="pt">${isLc(pid) ? `<span class="nb">${esc(pid)}</span>` : ""}${A(original(pid), r[0], "pn")}${head}</span>` +
         `<span class="lk">${deeper(pid).map(([t, h]) => A(h, t.split(":")[0].replace(/ \(doocs\)$/, ""))).join("")}</span>${statusButtons(pid)}</div></li>`;
@@ -111,46 +108,50 @@
 
   const lists = (h, xs, c) => xs.length ? `<div${c ? ` class="${c}"` : ""}><h4>${esc(h)}</h4><ul>${xs.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
   const cardMins = m => m.items.filter(i => i.k !== "build").reduce((a, i) => a + i.m, 0);
-  const probMins = m => m.practice.reduce((a, p) => a + pmins(p.id), 0);
+  const chapterQuestions = m => m.items.flatMap(it => it.questions);
+  const probMins = m => chapterQuestions(m).reduce((a, pid) => a + pmins(pid), 0);
   const modMeta = m => {
     const c = k => m.items.filter(i => i.k === k).length;
     return [c("primer") && plural(c("primer"), "primer"), c("recap") && plural(c("recap"), "recap card"), c("lab") && plural(c("lab"), "lab"),
-      m.practice.length && plural(m.practice.length, "problem"), c("build") && plural(c("build"), "project"),
-      cardMins(m) && "~" + hm(cardMins(m)) + " of cards and labs", m.practice.length && "~" + hm(probMins(m)) + " of problems"].filter(Boolean).join(" · ");
+      chapterQuestions(m).length && plural(chapterQuestions(m).length, "practice question"), c("build") && plural(c("build"), "project"),
+      cardMins(m) && "~" + hm(cardMins(m)) + " of cards and labs", probMins(m) && "~" + hm(probMins(m)) + " of practice"].filter(Boolean).join(" · ");
   };
-  const group = (m, ks, label) => {
-    const its = m.items.filter(i => ks.includes(i.k));
-    return its.length ? `<section class="grp" data-k="${ks[0]}"><h4 class="gh">${label} <span class="n"></span></h4><ol class="items">${its.map(lessonRow).join("")}</ol></section>` : "";
-  };
-  function practice(m) {
-    if (!m.practice.length && !m.bank.length) return "";
-    const ids = ts => m.practice.filter(p => ts.includes(p.t)).map(p => p.id);
-    const ladder = ids(["core", "derive", "stretch"]);
-    const byDiff = list => ["E", "M", "H", "X"].map(d => {
-      const xs = list.filter(pid => pdiff(pid) === d);
+  const problemList = ids => `<ol class="items">${ids.map(probRow).join("")}</ol>`;
+  function chapterRow(it) {
+    const regular = it.questions.filter(pid => probs.get(pid).tier !== "mixed");
+    const sets = new Map();
+    it.questions.forEach(pid => {
+      const p = probs.get(pid);
+      if (p.tier !== "mixed") return;
+      if (!sets.has(p.after)) sets.set(p.after, []);
+      sets.get(p.after).push(pid);
+    });
+    const mixed = [...sets].sort(([a], [b]) => a - b).map(([a, ids]) =>
+      `<h5 class="bh rset" data-after="${a}">Review set ${reviewAfter.indexOf(a) + 1} · after ${esc(D.modules[a].name)} <span class="lockn"></span></h5>${problemList(ids)}`).join("");
+    return `<li class="chapter"><ol class="items">${lessonRow(it)}</ol>` +
+      (it.questions.length ? `<section class="questions" aria-label="${esc("Practice for " + it.t)}"><h4>Practice here</h4>` +
+        (regular.length ? problemList(regular) : "") + mixed + `</section>` : "") + `</li>`;
+  }
+  function laterList(m) {
+    const ids = m.bank.filter(pid => !chapterOf.has(pid));
+    if (!ids.length) return "";
+    const byDiff = ["E", "M", "H", "X"].map(d => {
+      const xs = ids.filter(pid => pdiff(pid) === d);
       return xs.length ? `<h5 class="bh">${DIFF[d]} <span class="dn"></span></h5><ol class="items">${xs.map(probRow).join("")}</ol>` : "";
     }).join("");
-    const sets = [...new Set(m.practice.filter(p => p.t === "mixed").map(p => p.after))].sort((a, b) => a - b);
-    const mixed = sets.map((a, n) => `<h5 class="bh rset" data-after="${a}">Review set ${n + 1} · opens after ${a + 1}. ${esc(D.modules[a].name)} <span class="lockn"></span></h5>` +
-      `<ol class="items">${m.practice.filter(p => p.t === "mixed" && p.after === a).map(p => probRow(p.id)).join("")}</ol>`).join("");
-    const rule = ` Mark <b>${esc(D.pstatuses[0])}</b> only when you wrote the brute force and the optimal solution yourself.`;
-    const bank = m.bank.length ? `<details class="bank"><summary>Later list: ${plural(m.bank.length, "more problem")} on these patterns <span class="n"></span></summary>` +
-      `<p class="pnote">Extra repetitions from the original tracker, still tracked. They do not have in-page cards yet: use them for second passes once the ladder above is solid.</p>` +
-      byDiff(m.bank) + `</details>` : "";
-    return `<section class="grp prs" data-k="prob"><h4 class="gh">${sets.length ? "Mixed review sets" : "Problems"} <span class="n"></span></h4>` +
-      (ladder.length ? `<p class="pnote">Solve first, check after. Read the card and original statement, then try it in your editor. Use the hints one at a time if stuck and open the solution after an honest attempt.${rule}</p>${byDiff(ladder)}` : "") +
-      (mixed ? `<p class="pnote">No topic labels: deciding which idea applies is the skill being trained. Each set opens when you finish the module it follows; Today's session offers one at a time. The last hint names the pattern.${rule}</p>${mixed}` : "") + bank + `</section>`;
+    return `<details class="bank"><summary>Later list: ${plural(ids.length, "optional problem")} <span class="n"></span></summary>` +
+      `<p class="pnote">Extra practice with external statements and references. Use these after the chapter exercises.</p>${byDiff}</details>`;
   }
   const module = (m, mi) => `<details class="mod" id="m-${esc(m.key)}" data-k="${esc(m.key)}"><summary><span class="mn">${mi + 1}</span><span class="mt"><h3>${esc(m.name)}</h3><span class="ms">${esc(m.summary)}</span><span class="mm">${esc(modMeta(m))}</span></span><span class="mc"></span><span class="pb"><i></i></span></summary>` +
     `<div class="mintro"><div class="why"><h4>Why it matters</h4><p>${esc(m.why)}</p></div><div class="mg">${lists("You will be able to", m.outcomes)}${lists("Spot it", m.cues, "cue")}${lists("Common traps", m.traps)}${lists("In real systems", m.systems)}</div></div>` +
-    `<div class="apply">${group(m, ["recap"], "Recap cards")}${group(m, ["primer"], "Primers")}${group(m, ["lab"], "Labs")}${practice(m)}${group(m, ["build"], "Project")}` +
+    `<div class="apply"><ol class="items chapters">${m.items.map(chapterRow).join("")}</ol>${laterList(m)}` +
     (m.further.length ? `<details class="further"><summary>Go further: optional chapters and long reads</summary><ul>${m.further.map(f => `<li><span class="fk">${esc(f.k)}</span>${A(f.h, f.t)}</li>`).join("")}</ul></details>` : "") +
     `<p class="empty" hidden>Nothing here matches the current filters.</p></div></details>`;
 
   $("mods").innerHTML = D.stages.map((s, si) => {
     const ms = s.modules.map(mi => D.modules[mi]);
     const cm = ms.reduce((a, m) => a + cardMins(m), 0), pm = ms.reduce((a, m) => a + probMins(m), 0);
-    const np = ms.reduce((a, m) => a + m.practice.length, 0);
+    const np = ms.reduce((a, m) => a + chapterQuestions(m).length, 0);
     return `<section class="stage" id="s-${esc(s.key)}" data-s="${si}"><header class="sh"><p class="sk">Stage ${si + 1} · ${plural(s.modules.length, "module")} · ~${hm(cm)} of cards and labs${np ? ` · ${plural(np, "problem")} (~${hm(pm)})` : ""}</p><h2>${esc(s.name)}</h2><p>${esc(s.intro)}</p></header>${s.modules.map(mi => module(D.modules[mi], mi)).join("")}</section>`;
   }).join("");
   $("rail").innerHTML = D.stages.map((s, si) => `<li class="rs">Stage ${si + 1} · ${esc(s.short || s.name)}</li>` + s.modules.map(mi => `<li class="rm"><a href="#m-${esc(D.modules[mi].key)}" data-k="${esc(D.modules[mi].key)}"><span class="rn">${mi + 1}</span><span class="rt">${esc(D.modules[mi].name)}</span><span class="rc"></span><span class="rb"><b></b></span></a></li>`).join("")).join("");
@@ -247,15 +248,16 @@
       li.insertAdjacentHTML("afterbegin", `<button type="button" class="mck" data-mid="${esc(id)}" aria-pressed="false" aria-label="Milestone ${k + 1} done"></button>`);
     });
   }
-  function practiseList(it) {
-    const ids = [...new Set([...(it.tag ? byPattern.get(it.tag) || [] : []), ...it.p])];
+  function earlierQuestions(it) {
+    const ids = [...new Set(it.p)].filter(pid => chapterOf.get(pid) !== it);
     if (!ids.length) return "";
-    return `<aside class="now"><h4>Problems that practise this</h4><ul class="pl">${ids.map(pid => `<li data-pid="${esc(pid)}"><a href="#${panchor(pid)}" data-go="${esc(pid)}">${esc(pname(pid))}</a> <span class="df df-${pdiff(pid)}">${esc(DIFF[pdiff(pid)])}</span>${it.p.includes(pid) ? ` <span class="labm">in the Lab</span>` : ""}<span class="pls"></span></li>`).join("")}</ul></aside>`;
+    return `<aside class="now"><h4>Related earlier practice (optional)</h4><ul class="pl">${ids.map(pid => `<li data-pid="${esc(pid)}"><a href="#${panchor(pid)}" data-go="${esc(pid)}">${esc(pname(pid))}</a><span class="pls"></span></li>`).join("")}</ul></aside>`;
   }
+  const nextQuestion = (it, after = -1) => it.questions.slice(after + 1).find(pid => probs.get(pid).tier !== "mixed" && !statusOf(pid));
+  const nextLabel = it => it.k === "build" ? "Done" : nextQuestion(it) ? "Done, start practice" : "Done, next chapter";
   function body(it, html) {
     const src = it.src.length ? `<aside class="src"><h4>${it.k === "build" ? "References" : "Go deeper (optional)"}</h4><ul>${it.src.map(s => `<li>${A(s.h, s.t)}${s.n ? `<span> · ${esc(s.n)}</span>` : ""}</li>`).join("")}</ul></aside>` : "";
-    const next = it.k === "build" ? "Done" : "Done, next card";
-    return `<div class="lc">${html}</div>${practiseList(it)}${src}<div class="lf"><button type="button" class="btn pri nx">${next} <span aria-hidden="true">&rarr;</span></button><button type="button" class="btn st" data-c="2" aria-pressed="false">Needs practice</button><button type="button" class="btn st" data-c="3" aria-pressed="false">Revisit later</button><button type="button" class="btn quiet cx">Close</button></div>`;
+    return `<div class="lc">${html}</div>${earlierQuestions(it)}${src}<div class="lf"><button type="button" class="btn pri nx">${nextLabel(it)} <span aria-hidden="true">&rarr;</span></button><button type="button" class="btn st" data-c="2" aria-pressed="false">Needs practice</button><button type="button" class="btn st" data-c="3" aria-pressed="false">Revisit later</button><button type="button" class="btn quiet cx">Close</button></div>`;
   }
   const failed = '<p class="ld" role="alert">This content could not be loaded or is incomplete. Check your connection and <button type="button" class="linkish rt">try again</button>.</p>';
   function fill(li) {
@@ -281,25 +283,29 @@
     paintRow(li);
   }
   function fillProb(li) {
-    const pid = li.dataset.id, p = probs.get(pid), b = li.querySelector(".pbody"), key = D.modules[p.mi].key;
+    const pid = li.dataset.id, p = probs.get(pid), it = chapterOf.get(pid), b = li.querySelector(".pbody");
+    const mi = it.mi, key = D.modules[mi].key, source = D.modules[p.mi].key;
     if (b.dataset.ok) return;
-    if (!content.has(key)) {
+    if (!content.has(key) || (p.tier !== "bank" && !content.has(source))) {
       b.innerHTML = '<p class="ld" role="status">Loading&hellip;</p>';
-      loadModule(p.mi).then(() => fillProb(li), () => { b.innerHTML = failed; });
+      const loads = [loadModule(mi)];
+        if (p.tier !== "bank" && p.mi !== mi) loads.push(loadModule(p.mi));
+      Promise.all(loads).then(() => fillProb(li), () => { b.innerHTML = failed; });
       return;
     }
-    const html = content.get(key)["p:" + pid];
+    const html = p.tier === "bank" ? "" : content.get(source)["p:" + pid];
     if (typeof html !== "string") {
-      content.delete(key); loading.delete(key);
+      content.delete(source); loading.delete(source);
       b.innerHTML = failed;
       return;
     }
+    const prompt = content.get(key)["q:" + pid];
     const orig = `<p class="po">${A(original(pid), (isLc(pid) ? "Open LeetCode " + pid : "Open the original on " + rec(pid)[1]) + " (free) ↗")} <span>to read the official statement and submit.</span></p>`;
     const links = `<aside class="src"><h4>Go deeper (optional)</h4><ul>${deeper(pid).map(([t, h]) => { const [a, ...n] = t.split(": "); return `<li>${A(h, a)}${n.length ? `<span> · ${esc(n.join(": "))}</span>` : ""}</li>`; }).join("")}</ul></aside>`;
     // Problem cards are build output from mdlite.py (escaped text, https links only), like card bodies.
-    const note = p.card ? "" : '<p class="pnote">Full in-page solution not yet available. Use the hints below and the reference links after your attempt.</p>';
-    b.innerHTML = orig + note + html + links +
-      `<div class="lf"><span class="lfn">How did it go?</span>${statusButtons(pid)}<button type="button" class="btn quiet pcx">Close</button></div>`;
+    const note = p.card ? "" : `<p class="pnote">No worked solution on this page yet. ${p.tier === "bank" ? "Use the original statement, then check the references after your attempt." : "Try the hints before opening the references."}</p>`;
+    b.innerHTML = orig + html + (prompt ? `<details class="sol"><summary>Lab notes and expected checks</summary><div class="pc">${prompt}</div></details>` : "") + note + links +
+      `<div class="lf"><span class="lfn">How did it go?</span>${statusButtons(pid)}${p.tier === "mixed" ? "" : '<button type="button" class="btn qnext">Continue</button>'}<button type="button" class="btn quiet pcx">Close</button></div>`;
     b.dataset.ok = "1";
     enhance(b);
     paintProb(li);
@@ -327,7 +333,7 @@
     li.querySelector(".ck").title = LSTAT[s];
     li.querySelectorAll(".lf .st").forEach(b => b.setAttribute("aria-pressed", +b.dataset.c === s));
     const nx = li.querySelector(".nx");
-    if (nx) nx.firstChild.textContent = (s === 1 ? "Done ✓ · next" : (li.dataset.k === "build" ? "Done" : "Done, next card")) + " ";
+    if (nx) nx.firstChild.textContent = nextLabel(byId.get(li.dataset.id)) + " ";
     li.querySelectorAll(".mck").forEach(b => {
       const on = statusOf(b.dataset.mid) === 1;
       b.setAttribute("aria-pressed", on);
@@ -349,26 +355,21 @@
     mods.forEach((d, i) => {
       const m = D.modules[i];
       const vis = [...d.querySelectorAll(".it, .pr")].filter(x => !x.hidden).length;
-      const tracked = [...m.items.map(it => it.id), ...m.practice.map(p => p.id)];
+      const tracked = [...m.items.map(it => it.id), ...chapterQuestions(m)];
       const done = tracked.filter(id => statusOf(id) === 1).length, pct = tracked.length ? done / tracked.length * 100 : 0;
-      d.querySelectorAll(".grp").forEach(g => {
-        const all = [...g.querySelectorAll(".it, .pr")];
-        const counted = g.dataset.k === "prob" ? all.filter(x => !x.closest(".bank")) : all;
-        g.hidden = all.every(x => x.hidden);
-        g.querySelector(".gh .n").textContent = counted.length ? counted.filter(x => statusOf(x.dataset.id) === 1).length + "/" + counted.length : "";
-        g.querySelectorAll(".bh").forEach(h => {
-          const ol = h.nextElementSibling;
-          if (!ol) return;
-          const xs = [...ol.querySelectorAll(".pr")];
-          h.hidden = xs.every(x => x.hidden);
-          const dn = h.querySelector(".dn");
-          if (dn) dn.textContent = xs.filter(x => statusOf(x.dataset.id) === 1).length + "/" + xs.length;
-        });
+      d.querySelectorAll(".chapter, .questions, .bank").forEach(g => {
+        g.hidden = [...g.querySelectorAll(".it, .pr")].every(x => x.hidden);
+      });
+      d.querySelectorAll(".bh").forEach(h => {
+        const xs = [...h.nextElementSibling.querySelectorAll(".pr")];
+        h.hidden = xs.every(x => x.hidden);
+        const dn = h.querySelector(".dn");
+        if (dn) dn.textContent = xs.filter(x => statusOf(x.dataset.id) === 1).length + "/" + xs.length;
       });
       d.querySelectorAll(".rset").forEach(h => {
         const open = lessonsDone(+h.dataset.after);
         h.classList.toggle("locked", !open);
-        h.querySelector(".lockn").textContent = open ? "· open" : "· not open yet";
+        h.querySelector(".lockn").textContent = open ? "· ready for Today's session" : "· not yet scheduled";
       });
       d.querySelectorAll(".bank").forEach(b => {
         const bl = [...b.querySelectorAll(".pr")];
@@ -390,7 +391,7 @@
     stages.forEach((s, si) => {
       s.hidden = [...s.querySelectorAll(".mod")].every(d => d.hidden);
       const mis = D.stages[si].modules;
-      const its = mis.flatMap(mi => D.modules[mi].items), ps = mis.flatMap(mi => D.modules[mi].practice.map(p => p.id));
+      const its = mis.flatMap(mi => D.modules[mi].items), ps = its.flatMap(it => it.questions);
       const di = its.filter(i => statusOf(i.id) === 1).length, dp = ps.filter(id => statusOf(id) === 1).length;
       const left = its.filter(i => i.k !== "build" && statusOf(i.id) !== 1).reduce((a, i) => a + i.m, 0);
       const ms = mapStages[si];
@@ -417,7 +418,7 @@
     const done = l => l.filter(id => statusOf(id) === 1).length;
     const cards = order.filter(it => it.k === "primer" || it.k === "recap").map(it => it.id);
     const labs = order.filter(it => it.k === "lab").map(it => it.id);
-    const core = practiced.map(p => p.pid), bank = [...probs.values()].filter(p => p.tier === "bank").map(p => p.pid);
+    const core = [...chapterOf.keys()], bank = [...probs.keys()].filter(pid => !chapterOf.has(pid));
     const all = [...order.map(it => it.id), ...core];
     $("fill").style.width = (all.length ? done(all) / all.length * 100 : 0) + "%";
     const left = learnOrder.filter(it => statusOf(it.id) !== 1).reduce((a, it) => a + it.m, 0);
@@ -446,11 +447,7 @@
   }
   function savePlan() { try { localStorage.setItem(SKEY, JSON.stringify(plan)); } catch (e) { /* optional */ } }
   function ready(p) {
-    if (statusOf(p.pid) !== 0 || p.tier === "stretch" || p.tier === "bank" || p.tier === "mixed") return false;
-    if (p.lessons.length) return p.lessons.some(id => statusOf(id) === 1);
-    const tagged = D.tags[p.pat];
-    if (tagged) return statusOf(tagged[1]) === 1;
-    return lessonsDone(p.mi);
+    return statusOf(p.pid) === 0 && p.tier !== "stretch" && p.tier !== "mixed";
   }
   function makePlan() {
     const learn = [];
@@ -462,8 +459,8 @@
       budget += it.m;
     }
     const soon = new Set(learn);
-    const practice = practiced.filter(p => ready(p) || (statusOf(p.pid) === 0 && p.tier !== "stretch" && p.tier !== "mixed" && (p.lessons.some(id => soon.has(id)) || (D.tags[p.pat] && soon.has(D.tags[p.pat][1])))))
-      .sort((a, b) => a.mi - b.mi || a.i - b.i).slice(0, learn.length ? 1 : 2).map(p => p.pid);
+    const practice = learnOrder.filter(it => soon.has(it.id) || statusOf(it.id) === 1)
+      .flatMap(it => it.questions).filter(pid => ready(probs.get(pid))).slice(0, learn.length ? 1 : 2);
     const due = Date.now() - REVIEW_DAYS * 86400000;
     const dueList = Object.entries(E).filter(([id, e]) => (e.status === 2 || e.status === 3) && e.updatedAt < due && (byId.has(id) || probs.has(id)))
       .sort((a, b) => a[1].updatedAt - b[1].updatedAt).map(([id]) => id);
@@ -484,7 +481,8 @@
     }
     const p = probs.get(id), d = pdiff(id);
     const kind = p.tier === "mixed" ? "Mixed review, topic hidden" : why ? "Re-solve from a blank file" : "Problem";
-    const where = p.tier === "mixed" ? "Work out which idea applies" : D.tags[p.pat] ? D.tags[p.pat][0] : D.modules[p.mi].name;
+    const chapter = chapterOf.get(id);
+    const where = p.tier === "mixed" ? "Work out which idea applies" : chapter ? chapter.t : D.modules[p.mi].name;
     return `<li class="${done ? "ok" : ""}"><a href="#${panchor(id)}" data-go="${esc(id)}"><span class="qk">${kind} · ${DIFF[d]} · ${pmins(id)} min</span><b>${esc(pname(id))}</b><span class="qm">${esc(where)}</span></a></li>`;
   }
   function paintSession() {
@@ -576,6 +574,17 @@
     if (d) { d.hidden = false; d.open = true; d.scrollIntoView({ block: "start" }); }
   }
   const nextCard = (after = -1) => learnOrder.find(it => it.pos > after && !M.has(it.id));
+  function continueChapter(it, after = -1) {
+    const pid = nextQuestion(it, after);
+    const next = it.k === "build" ? null : nextCard(it.pos);
+    if (pid) openProb(pid);
+    else if (next) openItem(next.id);
+    else {
+      const li = rowOf.get(it.id);
+      li.scrollIntoView({ block: "center" });
+      li.querySelector("summary").focus({ preventScroll: true });
+    }
+  }
 
   $("mods").addEventListener("toggle", e => {
     const t = e.target;
@@ -620,6 +629,12 @@
       li.querySelector(".px").focus({ preventScroll: true });
       return;
     }
+    if (e.target.closest(".qnext")) {
+      const li = e.target.closest(".pr"), pid = li.dataset.id, it = chapterOf.get(pid);
+      setProb(li, false);
+      continueChapter(it, it.questions.indexOf(pid));
+      return;
+    }
     const mck = e.target.closest(".mck");
     if (mck) {
       progress.set(mck.dataset.mid, statusOf(mck.dataset.mid) === 1 ? 0 : 1);
@@ -643,10 +658,7 @@
     } else if (e.target.closest(".nx")) {
       if (s !== 1) progress.set(id, 1);
       li.querySelector(".lz").open = false;
-      const it = byId.get(id);
-      const nx = it.k === "build" ? null : nextCard(it.pos);
-      if (nx) openItem(nx.id);
-      else li.scrollIntoView({ block: "center" });
+      continueChapter(byId.get(id));
     } else if (e.target.closest(".lf .st")) {
       const c = +e.target.closest(".st").dataset.c;
       progress.set(id, s === c ? 0 : c);
@@ -707,7 +719,13 @@
     if (id) openItem(id);
   });
   $("replan").addEventListener("click", () => { makePlan(); paint(); });
-  $("next").addEventListener("click", () => { const it = nextCard(); if (it) openItem(it.id); });
+  $("next").addEventListener("click", () => {
+    for (const it of learnOrder) {
+      if (!M.has(it.id)) { openItem(it.id); return; }
+      const pid = statusOf(it.id) === 1 && nextQuestion(it);
+      if (pid) { openProb(pid); return; }
+    }
+  });
 
   const progress = StudyProgress.mount({
     storageKey: D.storageKey,

@@ -37,6 +37,7 @@ further:
 
 === primer | How do small cases reveal a pattern you can then prove? | 15 min
 goal: Brute-force a problem for n = 1..20, print the answers, spot a pattern, and prove it before you rely on it
+practice: 343, 561
 tag: derive-small-cases | Small cases first
 link: OEIS A001227: number of odd divisors of n | https://oeis.org/A001227 | 2 min: the definition and the first comment, which says this sequence counts the ways to write n as a sum of consecutive positive integers; search OEIS whenever your table of small answers looks unfamiliar
 link: Wikipedia: How to Solve It, "Heuristics dictionary" | https://en.wikipedia.org/wiki/How_to_Solve_It#Heuristics_dictionary | 5 min: Pólya's list of heuristics; this card uses "specialisation" and "induction"
@@ -180,6 +181,7 @@ Both exercises use bank problems; do them without looking anything up, then chec
 
 === primer | How do you climb from a brute force to an optimal solution one fix at a time? | 16 min
 goal: Find the repeated work in a brute force, apply the matching standard fix, re-test and re-measure, and repeat until the cost meets the constraints
+practice: 1052, 2090
 tag: derive-ladder | The optimisation ladder
 link: Tech Interview Handbook: Coding interview techniques, "How to optimize time complexity" | https://www.techinterviewhandbook.org/coding-interview-techniques/#how-to-optimize-time-complexity | 8 min: the four steps, especially "Identify overlapping and repeated computation" and "Try different data structures"
 link: Competitive Programmer's Handbook, sections 2.3 and 2.4 | https://cses.fi/book/book.pdf#page=31 | 10 min: PDF pages 31-33, "Estimating efficiency" and "Maximum subarray sum", the classic climb from O(n^3) to O(n^2) to O(n)
@@ -327,6 +329,7 @@ A: Each query re-adds a range that overlaps the others; precompute prefix sums o
 
 === primer | How do you spot that a new problem is a known one in disguise? | 15 min
 goal: Translate an unfamiliar statement into a known problem (a sequence DP after sorting, shortest paths, interval scheduling, two-colouring, knapsack) and check that the translation keeps every constraint
+practice: 1129, 1024
 tag: derive-reduce | Reductions
 link: Jeff Erickson, Algorithms, chapter 1 "Recursion" (free PDF) | https://jeffe.cs.illinois.edu/teaching/algorithms/book/01-recursion.pdf | 5 min: PDF page 1, the section "Reductions": solving one problem by using an algorithm for another as a black box
 link: CodePath: UMPIRE interview strategy, "Match" | https://guides.codepath.org/compsci/UMPIRE-Interview-Strategy#match | 3 min: the Match step and its list of problem categories to compare against
@@ -469,6 +472,7 @@ A: Interval scheduling: sort by end time and take each task that starts after th
 
 === primer | When does changing the representation crack a problem? | 15 min
 goal: Try the standard re-representations (take the complement, sort or index by value, build a graph, reverse time, rewrite the formula) when the direct view only gives a brute force
+practice: 962, 2483
 tag: derive-represent | Changing the representation
 link: cp-algorithms: Manhattan distance, "Farthest pair of points in Manhattan distance" | https://cp-algorithms.com/geometry/manhattan-distance.html#farthest-pair-of-points-in-manhattan-distance | 5 min: rewriting |x1 - x2| + |y1 - y2| as a maximum over sign choices turns a pairwise problem into one pass, the same move as 1499 below
 
@@ -604,6 +608,7 @@ A: The complement: count all subsets and subtract those with no even number. 2^(
 
 === primer | How do you decide what state a scan or a DP must remember? | 16 min
 goal: Find the smallest summary of the past that lets a scan or a DP decide the future correctly, and test it by checking that two histories with the same state always have the same best future
+practice: 2466, 1218
 tag: derive-state | Inventing the state
 link: Jeff Erickson, Algorithms, chapter 3 "Dynamic Programming" (free PDF) | https://jeffe.cs.illinois.edu/teaching/algorithms/book/03-dynprog.pdf#page=9 | 10 min: "The Pattern: Smart Recursion" on PDF page 9: describe the subproblem in words before writing the recurrence
 
@@ -737,6 +742,7 @@ A: The day and whether you hold a share: hold[i] = max(hold[i - 1], free[i - 1] 
 
 === primer | How do you know your solution cannot be improved? | 13 min
 goal: Compare a solution with three lower bounds (reading the input, writing the output, comparison sorting) and with the constraints, and stop optimising when they meet
+practice: 977, 118
 tag: derive-lower-bound | Lower bounds
 link: Wikipedia: Comparison sort, "Number of comparisons required to sort a list" | https://en.wikipedia.org/wiki/Comparison_sort#Number_of_comparisons_required_to_sort_a_list | 6 min: why any comparison sort needs about n log2 n comparisons (log2 of n! leaves of a decision tree)
 link: Tech Interview Handbook: Coding interview techniques, "Identify the best theoretical time complexity of the solution" | https://www.techinterviewhandbook.org/coding-interview-techniques/#1-identify-the-best-theoretical-time-complexity-of-the-solution | 3 min: the "you must at least read the input" argument applied to interview questions
@@ -870,6 +876,7 @@ A: Yes: counting sort in O(n + k) with k = 1,001 counters. The Ω(n log n) bound
 
 === primer | How do you explain a solution in 60 seconds? | 13 min
 goal: State the approach, the invariant, the cost and the edge cases of any solution in about a minute, in the order a listener needs them
+practice: 1475, 1094
 tag: derive-explain | Explaining a solution in 60 seconds
 link: Tech Interview Handbook: Coding interview cheatsheet, "Work out and optimize your approach with the interviewer" | https://www.techinterviewhandbook.org/coding-interview-cheatsheet/#3-work-out-and-optimize-your-approach-with-the-interviewer | 5 min: what to say before coding; the next section covers talking while you code
 
@@ -999,6 +1006,7 @@ A: The decision the stack makes (what is popped and what each pop answers), the 
 
 === primer | How do you run a timed session or a mock interview? | 14 min
 goal: Run 45- and 75-minute sessions with a fixed plan for the clock, think aloud, and finish every session with a written post-mortem
+practice: 1162, 1306
 tag: derive-timed | Timed sessions and mock interviews
 link: Tech Interview Handbook: Coding interview cheatsheet, "Upon receiving the question, make clarifications" | https://www.techinterviewhandbook.org/coding-interview-cheatsheet/#2-upon-receiving-the-question-make-clarifications | 5 min: the clarifying questions for the first minutes; read on through "Code out your solution while talking through it"
 
@@ -1149,6 +1157,7 @@ Run two 45-minute sessions on different days, with the `Session` timer and a fiv
 
 === primer | How do you learn the most from a failed attempt? | 13 min
 goal: Locate the exact step of the solving loop that failed, re-derive the missing step without looking, and write the insight as a card that transfers to new problems
+practice: 1846, 1578
 tag: derive-postmortem | Learning from a failed attempt
 link: Andy Matuschak: How to write good prompts, "Procedural knowledge" | https://andymatuschak.org/prompts/#procedural-knowledge | 6 min: how to write cards about how to do things (the decisions and their conditions), which is what an insight card is
 

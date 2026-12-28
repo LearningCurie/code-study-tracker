@@ -1013,6 +1013,7 @@ A: Before the update every counter of x is at least `f_x`, so `estimate(x) >= f_
 
 === primer | How do you find the heavy hitters in a stream without counting everything? | 14 min
 goal: Find every item above a frequency threshold in one pass with k counters (Misra-Gries or Space-Saving), state their error bounds, and confirm candidates exactly with a second pass or a count-min sketch
+practice: 229
 tag: sketch-heavy | Heavy hitters with k counters
 link: Roughgarden and Valiant, Stanford CS168 lecture 2 notes | https://web.stanford.edu/class/cs168/l/l2.pdf | 15 min: section 1 (the majority vote, the heavy hitters problem and why an exact one-pass answer needs linear space) and section 2.7 (heavy hitters from a count-min sketch plus a heap)
 link: Redis docs: Top-K | https://redis.io/docs/latest/develop/data-types/probabilistic/top-k/ | 5 min: how HeavyKeeper's count-with-exponential-decay keeps small flows out, and the default width, depth and decay

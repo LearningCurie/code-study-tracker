@@ -237,6 +237,7 @@ A: Hardly. Every sequence has the same known length, so a contiguous slot per re
 
 === primer | How does a radix tree let an LLM server reuse the KV cache of shared prompts? | 17 min
 goal: Build a radix-tree prefix cache with node splitting, path locks and LRU eviction of leaves, and compare it with vLLM's chained block hashes
+practice: 208
 tag: llmserve-radix | Radix-tree prefix cache with LRU leaves
 link: SGLang source: RadixCache (v0.5.22) | https://github.com/sgl-project/sglang/blob/v0.5.22/python/sglang/srt/mem_cache/radix_cache.py#L552-L580 | 15 min: read evict (lines 552 to 580), then _match_prefix_helper and _split_node further down: the production version of this card's template, with page sizes and priorities added
 link: AI guide: Prefix caching and RadixAttention in servers | https://learningcurie.github.io/code-study-tracker/ai.html#l-l-serving-prefix-caching-and-radixattention-in-servers | About 12 min: The user's side: designing prompts and routing so requests actually hit the cache
@@ -640,6 +641,7 @@ A: Multiplying hundreds of probabilities below one underflows below the smallest
 
 === primer | How do top-k and top-p sampling choose the next token efficiently? | 15 min
 goal: Implement temperature, top-k and nucleus (top-p) sampling with a heap, prefix sums and binary search, and state the cost of each step for a 100,000-token vocabulary
+practice: 215
 tag: llmserve-topp | Top-k and nucleus sampling
 link: Holtzman et al. 2020, nucleus sampling | https://arxiv.org/abs/1904.09751 | 15 min: §3.1 defines the nucleus as the smallest set whose probability reaches p, and §3.2 shows why one fixed k fails on both flat and peaked distributions
 link: AI guide: Sampling, temperature, top-p and friends | https://learningcurie.github.io/code-study-tracker/ai.html#l-c-sampling-temperature-top-p-and-greedy | About 14 min: The user's view: which settings to choose per use case, plus min-p and repetition penalties
@@ -810,6 +812,7 @@ A: The index refers to a position in the sorted list, not a token id, because th
 
 === primer | How does continuous batching decide what runs at each step? | 16 min
 goal: Simulate an iteration-level scheduler with a waiting queue, a per-step token budget, a KV block limit and preemption by recomputation, and relate each rule to vLLM's scheduler
+practice: 1834
 tag: llmserve-sched | Iteration-level scheduling with preemption
 link: Yu et al. 2022, Orca (OSDI) | https://www.usenix.org/conference/osdi22/presentation/yu | 20 min in the PDF linked on the page: §3 'S1: Iteration-level scheduling', then §4.2 and Algorithm 1; note that Orca reserves each request's maximum KV space at admission, which paging later removed
 link: AI guide: Continuous batching | https://learningcurie.github.io/code-study-tracker/ai.html#l-c-continuous-batching | About 12 min: The user's side: chunked prefill, load-testing a server and tuning max-num-batched-tokens

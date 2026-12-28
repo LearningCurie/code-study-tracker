@@ -457,6 +457,50 @@ def urls_of(modules, P, pids):
     return urls
 
 
+def place_questions(modules):
+    """Put each tracked question at its first lesson, without moving its source card."""
+    placed = set()
+    for m in modules:
+        for it in m["items"]:
+            ids = it["p"] + [p["id"] for p in m["practice"]
+                             if p["tier"] != "mixed" and it["tag"] and p.get("pattern") == it["tag"][0]]
+            it["questions"] = []
+            for pid in ids:
+                if pid not in placed:
+                    it["questions"].append(pid)
+                    placed.add(pid)
+    for m in modules:
+        remaining = [p["id"] for p in m["practice"] if p["id"] not in placed]
+        if remaining:
+            # Unassigned mixed-review questions go with the module's classification lab.
+            lab = next((it for it in m["items"] if it["k"] == "lab"), m["items"][-1])
+            lab["questions"].extend(remaining)
+            placed.update(remaining)
+
+
+def split_lab_prompts(item):
+    """Separate named judge exercises from the lesson's own lab instructions."""
+    text = item["md"]
+    match = re.search(r"(?ms)^## Lab\n(.*?)(?=^## |^> \[!know\]|\Z)", text)
+    if not match:
+        return item["html"], {}
+    lines, prompts = [], {}
+    moved = False
+    for line in match[1].splitlines():
+        pid = re.match(r"- \*\*([\w:-]+)(?=[.\s*])", line)
+        if pid and pid[1] in item["p"]:
+            moved = True
+            if pid[1] in item["questions"]:
+                prompts.setdefault(pid[1], []).append(line)
+        else:
+            lines.append(line)
+    if not moved:
+        return item["html"], {}
+    lab = "\n".join(lines).strip()
+    text = text[:match.start()] + (f"## Lab\n\n{lab}\n\n" if lab else "") + text[match.end():]
+    return mdlite.render(text), {f"q:{pid}": mdlite.render("\n".join(lines)) for pid, lines in prompts.items()}
+
+
 def build(strict=False):
     import dsa_guide as guide
     T, STAGES = guide.TRACK, guide.STAGES
@@ -538,10 +582,14 @@ def build(strict=False):
     if strict and problems:
         sys.exit(1)
 
+    place_questions(modules)
     content_dir = HERE.parent / T["contentDir"]
     content_dir.mkdir(exist_ok=True)
     for m in modules:
-        body = {it["id"]: it["html"] for it in m["items"]}
+        body = {}
+        for it in m["items"]:
+            body[it["id"]], prompts = split_lab_prompts(it)
+            body.update(prompts)
         for p in m["practice"]:
             parts = m["rendered_cards"].get(p["id"])
             pat = p.get("pattern", "")
@@ -563,7 +611,7 @@ def build(strict=False):
         modules=[dict(
             key=m["key"], name=m["name"], summary=m["summary"], why=m["why"], outcomes=m["outcomes"], cues=m["cues"],
             traps=m["traps"], systems=m["systems"], further=m["further"], v=m["v"],
-            items=[dict({k: it[k] for k in ("id", "k", "t", "tm", "m", "g", "src", "p")},
+            items=[dict({k: it[k] for k in ("id", "k", "t", "tm", "m", "g", "src", "p", "questions")},
                         **({"tag": it["tag"][0]} if it.get("tag") else {}), **({"ms": it["ms"]} if it["ms"] else {}))
                    for it in m["items"]],
             practice=[dict(id=p["id"], t=p["tier"], pat=p.get("pattern", ""),
@@ -575,7 +623,7 @@ def build(strict=False):
     tpl = (HERE / "dsa_template.html").read_text()
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     out = HERE.parent / T["file"]
-    ver = lambda f: hashlib.sha256((HERE.parent / f).read_bytes()).hexdigest()[:10]
+    ver = lambda f: hashlib.sha256((HERE.parent / f).read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:10]
     out.write_text(tpl.replace("/*DATA*/", payload)
                    .replace("__TITLE__", html.escape(T["title"]))
                    .replace("__DESC__", html.escape(T["subtitle"]))

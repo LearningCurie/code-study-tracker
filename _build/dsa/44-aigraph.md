@@ -703,6 +703,7 @@ A: Raise `max_cluster_size` (or stop the recursion earlier), so communities are 
 
 === primer | How do you run an agent workflow as a DAG: order, parallel branches, loops and crash recovery? | 15 min
 goal: Schedule a workflow with Kahn's algorithm in waves, merge parallel branches safely, bound loops, and resume from a checkpoint without redoing finished nodes
+practice: 210
 tag: aigraph-dagrun | Waves, checkpoints and resume
 link: LangGraph checkpointers | https://docs.langchain.com/oss/python/langgraph/checkpointers#super-steps | About 5 min: 'Super-steps' and 'Pending writes': a checkpoint at every super-step boundary, per-node writes that let a resumed run skip the nodes that already succeeded
 link: LangGraph: defer node execution | https://docs.langchain.com/oss/python/langgraph/use-graph-api#defer-node-execution | About 5 min: Fan-in when branches have different lengths: defer=True versus a list-form edge that waits for all listed nodes

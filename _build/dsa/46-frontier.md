@@ -150,6 +150,7 @@ A: Every large sort ends in many tiny sorts, so a constant-factor gain there app
 
 === primer | Has Dijkstra's algorithm been beaten? The sorting barrier for shortest paths | 12 min
 goal: State what Duan et al. (2025) and the 2026 follow-up proved, explain the frontier-reduction idea, and explain why Dijkstra is still what you should write
+practice: 743
 link: Duan, Mao, Mao, Shu and Yin 2025, technical overview | https://arxiv.org/html/2504.17033v2#S1.SS1.SSS0.Px1 | About 15 min: Two pages: the frontier, why it forces sorting, and how k Bellman-Ford steps plus 'pivots' shrink it
 link: Castro, Clementino and de Freitas 2025 | https://arxiv.org/abs/2511.03007 | About 5 min: The abstract: an implementation tested on graphs of up to 10 million vertices, where Dijkstra stayed 3 to 4 times faster
 
@@ -294,6 +295,7 @@ A: The bound is asymptotically better but the measured implementation was 3 to 4
 
 === primer | Can open addressing beat uniform probing without moving keys? Elastic and funnel hashing | 12 min
 goal: State the elastic and funnel hashing bounds precisely, explain the funnel structure, and judge when the asymptotic gain would matter
+practice: 705
 link: Farach-Colton, Krapivin and Kuszmaul 2025, introduction | https://arxiv.org/html/2501.02305v2#S1.SS0.SSS0.Px2 | About 15 min: The two theorems, what Yao conjectured, and the matching lower bounds, in two pages
 link: Funnel hashing, section 3 | https://arxiv.org/html/2501.02305v2#S3 | About 5 min: The first page: levels of geometrically shrinking arrays split into buckets of size beta, one attempt per level, and the special overflow array
 link: Krapivin and Kuszmaul 2026: braided cuckoo hashing | https://arxiv.org/abs/2610.33229 | About 5 min: the abstract's worst-case bounds and the conjecture it disproves

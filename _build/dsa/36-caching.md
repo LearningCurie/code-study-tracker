@@ -36,6 +36,7 @@ further:
 
 === primer | Why does plain LRU fail, and what do CLOCK and Redis's sampled LRU approximate? | 18 min
 goal: Explain where exact LRU loses in production and implement CLOCK and Redis-style sampled LRU, the two cheap approximations most real systems use
+practice: 146
 tag: caching-clock | CLOCK and sampled LRU
 link: Redis docs: Key eviction | https://redis.io/docs/latest/develop/reference/eviction/#apx-lru | 5 min: 'Approximated LRU algorithm' compares sampled eviction with true LRU and explains maxmemory-samples; 'LFU eviction' previews the next card
 
@@ -236,6 +237,7 @@ A: The victim gets closer to the true LRU key (the oldest of 50 random keys inst
 
 === primer | How do LFU with ageing and TinyLFU admission keep the popular keys cached? | 18 min
 goal: Explain why raw frequency must age, separate admission from eviction, and implement W-TinyLFU with a four-row count-min sketch
+practice: 460
 tag: caching-tinylfu | TinyLFU admission (W-TinyLFU)
 link: Caffeine wiki: Design | https://github.com/ben-manes/caffeine/wiki/Design#eviction-policy | 5 min: 'Eviction policy', 'Adaptivity' and 'HashDoS protection' describe the production version of this card's template
 link: Einziger, Friedman and Manes: TinyLFU (arXiv) | https://arxiv.org/abs/1512.00727 | Optional, 25 min: section 3 'TinyLFU Architecture' (3.3 'Freshness Mechanism' is the halving reset) and the W-TinyLFU part of the Caffeine section

@@ -21,7 +21,10 @@
 .it[data-k="primer"] .ik{color:var(--ac)}
 
 /* Problem rows and cards */
-.prs .pnote,.bank .pnote{color:var(--mu);font-size:14px;margin:2px 0 6px;max-width:80ch}
+.pnote{color:var(--mu);font-size:14px;margin:2px 0 6px;max-width:80ch}
+.chapter+.chapter{border-top:1px solid var(--ln)}
+.questions{margin:0 0 10px 38px;padding:0 12px 2px;border-left:2px solid var(--ac2)}
+.questions>h4{margin:4px 0;color:var(--ac);font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 .bh{font-size:13px;margin:14px 0 2px;color:var(--mu);font-weight:600;text-transform:uppercase;letter-spacing:.04em;display:flex;gap:8px}
 .bh .dn{font-weight:400}
 .pr{border-top:1px solid var(--ln);padding:4px 0}
@@ -102,13 +105,12 @@
 .rset .lockn{font-weight:400;text-transform:none;letter-spacing:0}
 .rset.locked{opacity:.7}
 
-/* Problems that practise this (inside a card) */
+/* References to earlier questions */
 .now{max-width:76ch;margin-top:20px;padding:10px 14px;border:1px solid var(--ac);border-radius:8px;background:var(--sf)}
 .now h4{font-size:13px;margin:0 0 4px;color:var(--ac);text-transform:uppercase;letter-spacing:.04em}
 .pl{list-style:none;padding:0;margin:0}
 .pl li{padding:3px 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
 .pl li[data-st="1"] a{color:var(--ok)}
-.pl .labm{font-size:12px;color:var(--mu)}
 .pl .pls{font-size:13px;color:var(--mu)}
 
 /* Project milestones */
@@ -153,4 +155,4 @@
  .pr.plain .ph>.pst{margin-left:4px}
  .pbody{padding-left:4px}
 }
-@media(max-width:520px){.sx .sp-all{margin-left:0}.pst .b{padding:6px 9px}.ctl #pat,.ctl #dif,.ctl #flt{max-width:none;flex:1 1 140px}}
+@media(max-width:520px){.questions{margin-left:0;padding-right:0}.sx .sp-all{margin-left:0}.pst .b{padding:6px 9px}.ctl #pat,.ctl #dif,.ctl #flt{max-width:none;flex:1 1 140px}}

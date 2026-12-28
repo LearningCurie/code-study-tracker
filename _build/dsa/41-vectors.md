@@ -37,6 +37,7 @@ further:
 
 === primer | What does exact k-nearest-neighbour search really cost, and why keep a heap of size k? | 15 min
 goal: Compute the cost of brute-force k-NN, implement it with a size-k max-heap and with NumPy, and know when exact search is the right answer
+practice: 973
 tag: vectors-exact-knn | Exact k-NN with a size-k heap
 link: AI page: Approximate nearest neighbour search and HNSW | https://learningcurie.github.io/code-study-tracker/ai.html#l-c-approximate-nearest-neighbour-search-and-hnsw | 3 min: the section 'Why exact search does not scale' puts this card's arithmetic next to real embedding sizes and introduces the index families of the next cards
 link: FAISS wiki: Implementation notes | https://github.com/facebookresearch/faiss/wiki/Implementation-notes#matrix-multiplication-to-do-many-l2-distance-computations | 4 min: the first section, how IndexFlatL2 switches from a direct loop to BLAS matrix multiplication when nq × d reaches 128,000, and the numerical caveat of the expanded formula
