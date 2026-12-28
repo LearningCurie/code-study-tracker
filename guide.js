@@ -113,6 +113,7 @@
       if (content.has(key)) {
         // Lesson HTML is generated at build time by mdlite.py, which escapes all text and allows only https links.
         b.innerHTML = body(it, content.get(key)[it.id] || "");
+        window.StudyCode.enhance(b);
         b.dataset.ok = "1";
       } else {
         b.innerHTML = '<p class="ld" role="status">Loading the lesson&hellip;</p>';

@@ -192,6 +192,7 @@
     return loading.get(m.key);
   }
   function enhance(scope) {
+    window.StudyCode.enhance(scope);
     scope.querySelectorAll(".trace:not(.js)").forEach(s => {
       const li = [...s.querySelectorAll(":scope > ol > li")];
       let i = 0;

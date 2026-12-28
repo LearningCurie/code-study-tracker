@@ -1,0 +1,3 @@
+KaTeX 0.19.4 (MIT), unmodified dist/katex.min.js from the katex@0.19.4 npm release.
+Upstream project: https://github.com/KaTeX/KaTeX
+The math tracker uses MathML output, so no KaTeX stylesheet or fonts are needed.

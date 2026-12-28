@@ -603,7 +603,17 @@ test("generated pages keep every item, match the shared template and contain no 
     const payload = html.match(/<script type="application\/json" id="tracker-data">(.*?)<\/script>/s)[1];
     assert.ok(!payload.includes("<"));
     const value = JSON.parse(payload);
+    const extraScripts = {
+      "py-status": ["pythonconcepts.js", "pythonlessons.js"],
+      "math-status": [
+        "vendor/katex/katex.min.js", "mathstudy.js", "math-lessons/foundations.js",
+        "math-lessons/linear.js", "math-lessons/calculus.js",
+        "math-lessons/probability.js", "math-lessons/applications.js"
+      ]
+    };
     const expected = template.replace("/*DATA*/", () => payload)
+      .replace(/\/\*EXTRA_SCRIPTS\*\/(\r?\n)/, (_match, newline) =>
+        (extraScripts[value.storageKey] || []).map(src => `<script src="./${src}"></script>${newline}`).join(""))
       .replace("__TITLE__", escapeHtml(value.title)).replace("__DESC__", escapeHtml(value.subtitle));
     assert.equal(html, expected);
     assert.match(value.storageKey, /^[a-z0-9][a-z0-9-]{0,62}$/);
@@ -615,13 +625,118 @@ test("generated pages keep every item, match the shared template and contain no 
   }
 });
 
+test("the Python tracker includes on-page lessons for every module", () => {
+  const html = fs.readFileSync(path.join(root, "python.html"), "utf8");
+  const payload = JSON.parse(html.match(/<script type="application\/json" id="tracker-data">(.*?)<\/script>/s)[1]);
+  const context = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(root, "pythonlessons.js"), "utf8"), context);
+  vm.runInNewContext(fs.readFileSync(path.join(root, "pythonconcepts.js"), "utf8"), context);
+  const lessons = context.window.PYTHON_LESSONS;
+  assert.deepEqual(Object.keys(lessons).sort(), payload.modules.map(m => m.key).sort());
+  for (const module of payload.modules) {
+    assert.ok(lessons[module.key].length >= 2, module.key);
+    for (const section of lessons[module.key]) {
+      assert.ok(section.heading && section.paragraphs.length && section.paragraphs.every(p => p.length > 100), module.key);
+    }
+    const concepts = payload.modules.flatMap(m => m.groups.filter(g => g.name === "Concepts").flatMap(g => g.items));
+    assert.equal(Object.keys(context.window.PYTHON_CONCEPTS).length, concepts.length);
+    for (const concept of concepts) {
+      const body = context.window.PYTHON_CONCEPTS[concept.id];
+      assert.ok(body && body.paragraphs.length >= 2 && body.paragraphs.every(p => p.length > 100), concept.id);
+    }
+    assert.ok(html.indexOf('src="./pythonconcepts.js"') < html.indexOf('src="./tracker.js"'));
+  }
+  assert.ok(html.indexOf('src="./pythonlessons.js"') < html.indexOf('src="./tracker.js"'));
+});
+
+test("Python code examples are highlighted without interpreting their text as HTML", () => {
+  const html = fs.readFileSync(path.join(root, "python.html"), "utf8");
+  const payload = JSON.parse(html.match(/<script type="application\/json" id="tracker-data">(.*?)<\/script>/s)[1]);
+  const context = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(root, "pythonlessons.js"), "utf8"), context);
+  vm.runInNewContext(fs.readFileSync(path.join(root, "pythonconcepts.js"), "utf8"), context);
+  context.window.PYTHON_LESSONS.refresh[0].code = 'def example():\n    return "<img>" # <script>';
+  let rendered;
+  const stop = new Error("render captured");
+  const elements = new Map([
+    ["tracker-data", { textContent: JSON.stringify(payload) }],
+    ["mods", { set innerHTML(value) { rendered = value; throw stop; } }]
+  ]);
+  context.document = {
+    addEventListener() {},
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, { setAttribute() {} });
+      return elements.get(id);
+    }
+  };
+  context.window.addEventListener = () => {};
+  vm.runInNewContext(fs.readFileSync(path.join(root, "site.js"), "utf8"), context);
+  assert.throws(() => vm.runInNewContext(fs.readFileSync(path.join(root, "tracker.js"), "utf8"), context), e => e === stop);
+  assert.match(rendered, /<span class="tok-keyword">def<\/span> example/);
+  assert.match(rendered, /<span class="tok-string">&quot;&lt;img&gt;&quot;<\/span>/);
+  assert.match(rendered, /<span class="tok-comment"># &lt;script&gt;<\/span>/);
+  assert.match(rendered, /class="python-code-label">Shell<\/div>/);
+  assert.match(rendered, /<span class="tok-builtin">uv<\/span> init my-project/);
+  assert.match(rendered, /class="pn concept-toggle" aria-expanded="false" aria-controls="concept-c:built-in-types-mutability-and-truthiness"/);
+  assert.match(rendered, /class="concept-body" id="concept-c:built-in-types-mutability-and-truthiness" hidden/);
+  assert.match(rendered, /role="group" aria-label="Progress for Built-in types, mutability and truthiness"/);
+  assert.ok(!rendered.includes("<img>") && !rendered.includes("<script>"));
+});
+
+test("Python concept controls expand and collapse their own lesson", () => {
+  const html = fs.readFileSync(path.join(root, "python.html"), "utf8");
+  const payload = JSON.parse(html.match(/<script type="application\/json" id="tracker-data">(.*?)<\/script>/s)[1]);
+  const context = { window: { addEventListener() {} } };
+  vm.runInNewContext(fs.readFileSync(path.join(root, "pythonlessons.js"), "utf8"), context);
+  vm.runInNewContext(fs.readFileSync(path.join(root, "pythonconcepts.js"), "utf8"), context);
+  const stop = new Error("click handler captured");
+  let click;
+  const panel = { hidden: true };
+  const elements = new Map([
+    ["tracker-data", { textContent: JSON.stringify(payload) }],
+    ["concept-test", panel],
+    ["mods", { addEventListener(name, handler) { if (name === "click") { click = handler; throw stop; } } }]
+  ]);
+  context.document = {
+    addEventListener() {},
+    querySelectorAll: () => [],
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, { setAttribute() {} });
+      return elements.get(id);
+    }
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(root, "site.js"), "utf8"), context);
+  assert.throws(() => vm.runInNewContext(fs.readFileSync(path.join(root, "tracker.js"), "utf8"), context), e => e === stop);
+  const attrs = { "aria-expanded": "false", "aria-controls": "concept-test" };
+  const button = { getAttribute: name => attrs[name], setAttribute: (name, value) => { attrs[name] = value; } };
+  const event = { target: { closest: selector => selector === ".concept-toggle" ? button : null } };
+  click(event);
+  assert.equal(attrs["aria-expanded"], "true");
+  assert.equal(panel.hidden, false);
+  click(event);
+  assert.equal(attrs["aria-expanded"], "false");
+  assert.equal(panel.hidden, true);
+});
+
+test("shared code highlighting handles languages without corrupting operators or markup", () => {
+  const context = { window: { addEventListener() {} }, document: { addEventListener() {} } };
+  vm.runInNewContext(fs.readFileSync(path.join(root, "site.js"), "utf8"), context);
+  const highlight = context.window.StudyCode.highlight;
+  assert.match(highlight("x = 5 // 2 # floor", "python"), /\/\/ <span class="tok-number">2<\/span> <span class="tok-comment"># floor<\/span>/);
+  assert.match(highlight("SELECT * FROM runs -- comment", "sql"), /<span class="tok-keyword">SELECT<\/span>.*<span class="tok-comment">-- comment<\/span>/);
+  assert.match(highlight("const x = 1; // comment", "javascript"), /<span class="tok-keyword">const<\/span>.*<span class="tok-comment">\/\/ comment<\/span>/);
+  assert.match(highlight("<script>alert(1)</script>", "html"), /&lt;script&gt;/);
+  assert.ok(!highlight("<script>alert(1)</script>", "html").includes("<script>"));
+  assert.equal(highlight("<not markup>", "unknown"), "&lt;not markup&gt;");
+});
+
 test("the AI guide matches its template and every lesson is in its module's data-only content file", () => {
   const template = fs.readFileSync(path.join(root, "_build/guide_template.html"), "utf8");
   const html = fs.readFileSync(path.join(root, "ai.html"), "utf8");
   const payload = html.match(/<script type="application\/json" id="guide-data">(.*?)<\/script>/s)[1];
   assert.ok(!payload.includes("<"));
   const value = JSON.parse(payload);
-  const version = file => require("node:crypto").createHash("sha256").update(fs.readFileSync(path.join(root, file))).digest("hex").slice(0, 10);
+  const version = file => require("node:crypto").createHash("sha256").update(fs.readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n")).digest("hex").slice(0, 10);
   const expected = template.replace("/*DATA*/", () => payload)
     .replace("__TITLE__", escapeHtml(value.title)).replace("__DESC__", escapeHtml(value.subtitle))
     .replace("__CSSV__", version("guide.css")).replace("__JSV__", version("guide.js"));
@@ -636,7 +751,7 @@ test("the AI guide matches its template and every lesson is in its module's data
   assert.ok(value.modules.every(m => m.further.every(f => f.h.startsWith("https://"))));
   const prefix = "(window.guideContent=window.guideContent||[]).push(";
   for (const m of value.modules) {
-    const js = fs.readFileSync(path.join(root, value.contentDir, m.key + ".js"), "utf8");
+    const js = fs.readFileSync(path.join(root, value.contentDir, m.key + ".js"), "utf8").replace(/\r\n/g, "\n");
     // A content file is a single push of JSON data, so it can never run other code.
     assert.ok(js.startsWith(prefix) && js.endsWith(");\n"), m.key);
     const [key, bodies] = JSON.parse(js.slice(prefix.length, -3));
@@ -760,7 +875,8 @@ test("every page has a strict Content Security Policy and no inline scripts or h
     assert.match(csp[1], /base-uri 'none'/);
     assert.ok(!/unsafe-inline|unsafe-eval|\*/.test(csp[1]), name + " CSP is strict");
     for (const tag of html.match(/<script\b[^>]*>/g) || []) {
-      assert.ok(/\bsrc="\.\/[a-z]+\.js(\?v=[a-f0-9]{10})?"/.test(tag) || tag.includes('type="application/json"'), name + ": " + tag);
+      const localScript = /\bsrc="\.\/(?:[a-z]+\.js(?:\?v=[a-f0-9]{10})?|math-lessons\/[a-z]+\.js|vendor\/katex\/katex\.min\.js)"/;
+      assert.ok(localScript.test(tag) || tag.includes('type="application/json"'), name + ": " + tag);
     }
     assert.ok(!/\son[a-z]+=/i.test(html.replace(/<script type="application\/json"[\s\S]*?<\/script>/, "")), name + " has no inline event handlers");
     for (const a of html.match(/<a [^>]*target="_blank"[^>]*>/g) || []) assert.match(a, /rel="noopener"/);

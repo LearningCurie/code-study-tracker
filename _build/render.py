@@ -34,9 +34,20 @@ def urls_in(o, out):
 
 def render(data, out_path, urls_path):
     tpl = (HERE / "template.html").read_text()
+    scripts = {
+        "py-status": ["pythonconcepts.js", "pythonlessons.js"],
+        "math-status": [
+            "vendor/katex/katex.min.js", "mathstudy.js", "math-lessons/foundations.js",
+            "math-lessons/linear.js", "math-lessons/calculus.js",
+            "math-lessons/probability.js", "math-lessons/applications.js",
+        ],
+    }
     # "<" is escaped so the JSON can never close its <script> block.
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     page = (tpl.replace("/*DATA*/", payload)
+            .replace("/*EXTRA_SCRIPTS*/\n",
+                     "".join(f'<script src="./{src}"></script>\n'
+                             for src in scripts.get(data["storageKey"], [])))
             .replace("__TITLE__", html.escape(data["title"]))
             .replace("__DESC__", html.escape(data["subtitle"])))
     out_path.write_text(page)

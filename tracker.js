@@ -1,6 +1,39 @@
 (function () {
   "use strict";
   const DATA = JSON.parse(document.getElementById("tracker-data").textContent);
+  const lessons = window.PYTHON_LESSONS;
+  const concepts = window.PYTHON_CONCEPTS;
+  const math = window.MATH_LESSONS;
+  if (math) {
+    DATA.subtitle = "Learn the math behind machine learning, from reading a formula to explaining how an optimizer or transformer works. Each expandable concept includes a worked example and practice you can finish here.";
+    DATA.how = [
+      "Start with the <b>Refresher</b> if notation feels unfamiliar. Open a concept, read the worked example, and try the first question on paper.",
+      "Use <b>Check the idea</b> to test the method, then <b>Apply it</b> to tackle a realistic decision or an interview-style variation.",
+      "Open a hint only when you need a nudge. Compare your reasoning with the worked answer before marking a concept <b>Confident</b>.",
+      "The study route builds from algebra and vectors to probability, optimization, and deep learning. Reading and videos are optional."
+    ];
+    DATA.readLabel = "Further reading (optional)";
+    DATA.watchLabel = "Videos (optional)";
+    DATA.modules.forEach(m => m.groups.forEach(g => {
+      if (g.name === "Concepts") g.note = "Open a concept for the lesson and worked practice";
+      if (g.name === "Practice") g.note = "Optional external problem sets";
+    }));
+  }
+  if (lessons) {
+    DATA.subtitle = "Learn the Python foundations and practical engineering habits used in AI, machine learning and data science. Read the lessons here; external links are optional references.";
+    DATA.how = [
+      "Open a module and study its <b>on-page lesson</b> before using its concept checklist. Python features are versioned; check your interpreter and the <a href=\"https://docs.python.org/3/\" target=\"_blank\" rel=\"noopener\">current official Python documentation</a> when behavior differs.",
+      "Run the examples, change their inputs and explain the result. Mark a concept <b>Confident</b> when you can use it and recognize its pitfalls.",
+      "Use concept links, reading and videos for optional further detail. Exercises and builds are practice, not prerequisites for reading.",
+      "Prioritize fundamentals, functions, iteration, testing, data handling and performance for AI and data work. Advanced architecture and metaprogramming can wait until you need them.",
+      "Revisit items marked <b>Needs practice</b> or <b>Revisit</b> regularly."
+    ];
+    DATA.readLabel = "Further reading (optional)";
+    DATA.watchLabel = "Videos (optional)";
+    DATA.modules.forEach(m => m.groups.forEach(g => {
+      if (g.name === "Concepts") g.note = "Open a topic to study it here; references are optional";
+    }));
+  }
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const safeUrl = h => /^https:\/\//.test(h) || /^\.\//.test(h) ? h : "#";
@@ -20,10 +53,28 @@
   $("seg").innerHTML = ["all", ...DATA.filter.values].map(v => `<button type="button" data-v="${esc(v)}" aria-pressed="${v === "all"}">${v === "all" ? "All" : esc(v)}</button>`).join("");
   $("flt").innerHTML = `<option value="all">Any status</option><option value="0">Not started</option>` + DATA.statuses.map((s, i) => `<option value="${i + 1}">${esc(s)}</option>`).join("");
 
-  const row = it => `<li class="it" data-id="${esc(it.id)}" data-f="${esc(it.f || "")}" data-s="${esc((it.n ? it.n + " " : "") + it.t).toLowerCase()}"><div class="pt">${it.n ? `<span class="nb">${esc(it.n)}</span>` : ""}${A(it.h, it.t, "pn")}${it.links && it.links.length ? `<span class="lk">${it.links.map(l => A(l.h, l.t)).join("")}</span>` : ""}${it.d ? `<p class="d">${esc(it.d)}</p>` : ""}</div><span class="bs">${[1, 2, 3].map(c => `<button type="button" class="b b${c}" data-c="${c}" aria-pressed="false">${esc(LAB[c])}</button>`).join("")}</span></li>`;
   const sec = s => `<div${s.wide ? ' class="py"' : ""}><h3>${esc(s.h)}</h3>${s.items ? `<ul>${s.items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p>${esc(s.text)}</p>`}</div>`;
+  const lessonText = text => esc(text).replace(/`([^`]+)`/g, "<code>$1</code>");
+  const codeBlock = part => {
+    const python = part.language !== "shell";
+    return `<div class="python-code"><div class="python-code-label">${python ? "Python" : "Shell"}</div><pre><code>${window.StudyCode.highlight(part.code, python ? "python" : "shell")}</code></pre></div>`;
+  };
+  const statusButtons = it => `<span class="bs" role="group" aria-label="${esc("Progress for " + it.t)}">${[1, 2, 3].map(c => `<button type="button" class="b b${c}" data-c="${c}" aria-pressed="false">${esc(LAB[c])}</button>`).join("")}</span>`;
+  const row = it => {
+    const mathContent = math && math[it.id];
+    const content = concepts && concepts[it.id];
+    const attrs = `data-id="${esc(it.id)}" data-f="${esc(it.f || "")}" data-s="${esc((it.n ? it.n + " " : "") + it.t).toLowerCase()}"`;
+    const links = it.links && it.links.length ? `<span class="lk">${it.links.map(l => A(l.h, l.t)).join("")}</span>` : "";
+    if (content || mathContent) {
+      const panelId = "concept-" + it.id;
+      const body = content ? content.paragraphs.map(p => `<p>${lessonText(p)}</p>`).join("") + (content.code ? codeBlock(content) : "") : "";
+      return `<li class="it concept-row" ${attrs}><div class="concept-head"><button type="button" class="pn concept-toggle" aria-expanded="false" aria-controls="${esc(panelId)}"><span class="concept-arrow" aria-hidden="true"></span><span><span class="concept-title">${esc(it.t)}</span>${it.d ? `<span class="concept-description">${esc(it.d)}</span>` : ""}</span></button>${statusButtons(it)}</div><div class="concept-body${mathContent ? " math-body" : ""}" id="${esc(panelId)}" hidden>${body}<p>${A(it.h, "Further reading (optional)")}${links}</p></div></li>`;
+    }
+    return `<li class="it" ${attrs}><div class="pt">${it.n ? `<span class="nb">${esc(it.n)}</span>` : ""}${A(it.h, it.t, "pn")}${links}${it.d ? `<p class="d">${esc(it.d)}</p>` : ""}</div>${statusButtons(it)}</li>`;
+  };
+  const lesson = key => lessons && lessons[key] ? `<section class="python-lesson" aria-label="On-page lesson"><h3>On-page lesson</h3>${lessons[key].map(part => `<section><h4>${esc(part.heading)}</h4>${part.paragraphs.map(p => `<p>${lessonText(p)}</p>`).join("")}${part.code ? codeBlock(part) : ""}</section>`).join("")}</section>` : "";
   const resl = (h, ls) => ls && ls.length ? `<div><h3>${esc(h)}</h3><ul>${ls.map(l => `<li>${A(l.h, l.t)}</li>`).join("")}</ul></div>` : "";
-  $("mods").innerHTML = DATA.modules.map((m, i) => `<details class="mod" id="m-${esc(m.key)}" data-k="${esc(m.key)}"><summary><span class="mn">${i + 1}</span><h2>${esc(m.name)}</h2><span class="mc"></span>${m.why ? `<p class="why">${esc(m.why)}</p>` : ""}<span class="mb"><b></b></span></summary><div class="learn"><div class="lg">${m.learn.map(sec).join("")}</div><div class="res">${resl(DATA.readLabel, m.read)}${resl(DATA.watchLabel, m.watch)}</div></div><div class="apply">${m.groups.map(g => `<section class="grp"><h3 class="gh">${esc(g.name)} <span class="n"></span>${g.note ? `<span class="gd">${esc(g.note)}</span>` : ""}</h3><ul class="items">${g.items.map(row).join("")}</ul></section>`).join("")}<p class="empty" hidden>Nothing here matches the current filters.</p></div></details>`).join("");
+  $("mods").innerHTML = DATA.modules.map((m, i) => `<details class="mod" id="m-${esc(m.key)}" data-k="${esc(m.key)}"><summary><span class="mn">${i + 1}</span><h2>${esc(m.name)}</h2><span class="mc"></span>${m.why ? `<p class="why">${esc(m.why)}</p>` : ""}<span class="mb"><b></b></span></summary><div class="learn">${lesson(m.key)}<div class="lg">${m.learn.map(sec).join("")}</div><div class="res">${resl(DATA.readLabel, m.read)}${resl(DATA.watchLabel, m.watch)}</div></div><div class="apply">${m.groups.map(g => `<section class="grp"><h3 class="gh">${esc(g.name)} <span class="n"></span>${g.note ? `<span class="gd">${esc(g.note)}</span>` : ""}</h3><ul class="items">${g.items.map(row).join("")}</ul></section>`).join("")}<p class="empty" hidden>Nothing here matches the current filters.</p></div></details>`).join("");
   $("rail").innerHTML = DATA.modules.map((m, i) => `<li><a href="#m-${esc(m.key)}" data-k="${esc(m.key)}"><span class="rn">${i + 1}</span><span class="rt">${esc(m.name)}</span><span class="rc"></span><span class="rb"><b></b></span></a></li>`).join("");
   $("jump").innerHTML = `<option value="">Jump to topic</option>` + DATA.modules.map((m, i) => `<option value="${esc(m.key)}">${i + 1}. ${esc(m.name)}</option>`).join("");
 
@@ -81,6 +132,18 @@
   }
 
   $("mods").addEventListener("click", e => {
+    const toggle = e.target.closest(".concept-toggle");
+    if (toggle) {
+      const expanded = toggle.getAttribute("aria-expanded") === "true";
+      const panel = $(toggle.getAttribute("aria-controls"));
+      if (math && !expanded && !panel.querySelector(".math-lesson")) {
+        const id = toggle.closest(".it").dataset.id;
+        panel.insertAdjacentHTML("afterbegin", window.StudyMath.render(math[id]));
+      }
+      toggle.setAttribute("aria-expanded", String(!expanded));
+      panel.hidden = expanded;
+      return;
+    }
     const b = e.target.closest(".b");
     if (!b) return;
     const id = b.closest(".it").dataset.id, c = +b.dataset.c;

@@ -50,6 +50,20 @@ ul{margin:0}
 .mod[open]>summary{border-bottom:1px solid var(--ln)}
 .learn{padding:16px;background:var(--sf2);border-bottom:1px solid var(--ln)}
 .learn h3{font-size:15px;margin:0 0 6px}
+.python-lesson{margin-bottom:20px}
+.python-lesson>h3{font-size:18px;margin-bottom:12px}
+.python-lesson section{margin:0 0 16px}
+.python-lesson h4{font-size:15px;margin:0 0 5px}
+.python-lesson p{font-size:15px;line-height:1.55;margin:5px 0}
+.python-code{margin:12px 0;border:1px solid #444;border-radius:8px;overflow:hidden;background:#1e1e1e;color:#d4d4d4}
+.python-code-label{padding:7px 14px;background:#252526;border-bottom:1px solid #444;color:#cccccc;font:600 11px/1.4 ui-monospace,"SFMono-Regular",Consolas,monospace;letter-spacing:.06em;text-transform:uppercase}
+.python-code pre{overflow-x:auto;margin:0;padding:14px 16px;font:13.5px/1.6 ui-monospace,"SFMono-Regular",Consolas,monospace;tab-size:4;white-space:pre}
+.python-code pre code{display:block;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;overflow-wrap:normal}
+.python-code .tok-keyword{color:#c586c0}
+.python-code .tok-string{color:#ce9178}
+.python-code .tok-number{color:#b5cea8}
+.python-code .tok-comment{color:#91b884}
+.python-code .tok-builtin{color:#4ec9b0}
 .lg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px}
 .lg ul{padding-left:18px;font-size:15px}
 .lg li{margin:3px 0}
@@ -73,6 +87,49 @@ ul{margin:0}
 .it .lk a{margin-right:9px;color:var(--mu)}
 .it .lk a:hover{color:var(--ac)}
 .it .d{color:var(--mu);font-size:14px;margin-top:2px}
+.it.concept-row{box-sizing:border-box;display:block;padding:12px 0}
+.concept-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.concept-toggle{display:flex;align-items:flex-start;gap:10px;flex:1 1 260px;min-width:0;padding:3px 0;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.it .concept-toggle:hover{text-decoration:none}
+.concept-toggle:hover .concept-title{color:var(--ac)}
+.concept-arrow{width:8px;height:8px;flex:none;margin:8px 2px 0;border-right:2px solid var(--mu);border-bottom:2px solid var(--mu);transform:rotate(-45deg)}
+.concept-toggle[aria-expanded="true"] .concept-arrow{transform:rotate(45deg);margin-top:6px}
+.concept-title{display:block;font-weight:600;line-height:1.35}
+.concept-description{display:block;margin-top:3px;color:var(--mu);font-size:14px;line-height:1.4}
+.concept-row .bs{flex:0 1 auto;min-width:0;max-width:100%;flex-wrap:wrap}
+.concept-body{margin:12px 0 2px;padding:20px;border:1px solid var(--ln);border-radius:8px;background:var(--sf2);overflow-wrap:anywhere}
+.concept-body p{margin:0 0 14px;line-height:1.65}
+.concept-body p:last-child{margin-bottom:0}
+.math-body{min-width:0;padding:clamp(12px,3vw,24px)}
+.math-lesson{max-width:78ch;margin:0 0 18px}
+.math-lesson h4{font-size:1rem;margin:1.25rem 0 .45rem}
+.math-equation{max-width:100%;overflow-x:auto;background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:12px 16px;margin:14px 0}
+.math-equation math{font-size:1.1em}
+.math-figure{margin:16px 0;padding:12px clamp(8px,2vw,16px);border:1px solid var(--ln);border-radius:8px;background:var(--sf)}
+.math-figure figcaption{font-size:.9rem;color:var(--mu);line-height:1.5;margin:8px 0 0}
+.math-plot{display:block;width:100%;max-width:480px;height:auto;margin-inline:auto}
+.math-plot text{font-family:inherit;font-size:12px;fill:var(--mu)}
+.math-grid path,.math-axes path{fill:none;stroke:var(--ln)}
+.math-axes path{stroke:var(--mu)}
+.math-series-one{--series:var(--ac)}
+.math-series-two{--series:var(--wa);--dash:6 3}
+.math-series-three{--series:var(--ok);--dash:2 3}
+.math-series-four{--series:var(--no);--dash:7 3 2 3}
+.math-plot polyline{fill:none;stroke:var(--series);stroke-width:2;stroke-dasharray:var(--dash,none);stroke-linejoin:round}
+.math-plot circle{fill:var(--series)}
+.math-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;list-style:none;padding:0;margin:2px 0;font-size:.875rem}
+.math-legend li{display:flex;align-items:center;gap:6px}
+.math-legend .math-key{flex:0 0 13px;height:3px;border-radius:2px;background:var(--series)}
+.math-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:8px;padding:0;margin:0;list-style:none;counter-reset:math-flow}
+.math-flow li{counter-increment:math-flow;display:flex;align-items:center;gap:8px;background:var(--sf2);border-radius:6px;padding:8px;font-size:.875rem}
+.math-flow li::before{content:counter(math-flow);display:grid;place-items:center;flex:0 0 22px;height:22px;border-radius:50%;background:var(--ac2);color:var(--ac);font-weight:600}
+.math-takeaway{border-inline-start:3px solid var(--ac);background:var(--ac2);border-radius:6px;padding:10px 12px;line-height:1.55}
+.math-practice article{border:1px solid var(--ln);border-radius:8px;background:var(--sf);padding:12px;margin:10px 0}
+.math-practice h5{font-size:1rem;margin:0 0 6px}
+.math-level{display:block;font-size:.75rem;font-weight:600;color:var(--ac);margin-bottom:2px}
+.math-practice details{border-top:1px solid var(--ln)}
+.math-practice details summary{cursor:pointer;color:var(--ac);font-size:.9rem;padding:8px 0}
+.math-practice details p{padding:0 0 8px}
 .it.flash{animation:fl 1.6s ease-out}
 @keyframes fl{from{background:var(--hl)}to{background:transparent}}
 @media(prefers-reduced-motion:reduce){.it.flash{animation:none;background:var(--hl)}}
@@ -87,11 +144,17 @@ ul{margin:0}
 @media(max-width:900px){
  html{scroll-padding-top:110px}
  .intro{grid-template-columns:1fr}
- .lay{grid-template-columns:1fr}
+ .lay{grid-template-columns:minmax(0,1fr)}
  .rail{display:none}
  #jump{display:inline-block;max-width:100%}
  .lg,.res{grid-template-columns:1fr}
  .ctl{position:static}
  .it .lk{display:block;margin:2px 0 0}
  .ctl input{width:100%;order:9}
+}
+@media(max-width:600px){
+ .concept-head{gap:8px}
+ .concept-toggle{flex-basis:100%}
+ .concept-row .bs{padding-left:20px}
+ .concept-body{padding:14px}
 }

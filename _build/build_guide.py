@@ -235,7 +235,7 @@ def build(name="ai", strict=False):
     tpl = (HERE / "guide_template.html").read_text()
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     out = HERE.parent / T["file"]
-    ver = lambda f: hashlib.sha256((HERE.parent / f).read_bytes()).hexdigest()[:10]
+    ver = lambda f: hashlib.sha256((HERE.parent / f).read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:10]
     out.write_text(tpl.replace("/*DATA*/", payload)
                    .replace("__TITLE__", html.escape(T["title"]))
                    .replace("__DESC__", html.escape(T["subtitle"]))
