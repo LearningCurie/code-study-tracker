@@ -594,6 +594,85 @@ test("upload failures retain merged progress and explicitly report failure", asy
   assert.equal(h.storage.has("study-drive-synced"), false);
 });
 
+const HL = "study-highlights";
+const quote = (exact, extra = {}) => ({ page: "ai", pageTitle: "AI", topic: "m1", topicTitle: "Module 1", scope: "it:a1",
+  exact, prefix: "the ", suffix: " is", start: 4, ...extra });
+const marks = h => h.hub.highlights.list();
+
+test("highlights persist across pages, and a removal leaves a tombstone that beats older copies", () => {
+  const h = harness();
+  const id = "hl-00000001";
+  h.hub.highlights.add(id, quote("key point"));
+  assert.throws(() => h.hub.highlights.add(id, quote("again")), /already exists/);
+  const other = harness({ storage: h.storage, tracker: false });
+  assert.equal(marks(other)[id].exact, "key point");
+  const live = marks(h)[id];
+  h.hub.highlights.remove(id);
+  const gone = marks(other)[id];
+  assert.deepEqual({ ...gone }, { deleted: true, updatedAt: gone.updatedAt });
+  assert.ok(gone.updatedAt > live.updatedAt);
+  const { mergeHighlights } = h.api;
+  assert.equal(mergeHighlights({ [id]: live }, { [id]: gone })[id].deleted, true);
+  assert.equal(mergeHighlights({ [id]: gone }, { [id]: live })[id].deleted, true);
+  assert.equal(mergeHighlights({ [id]: { ...live, updatedAt: 5 } }, { [id]: { deleted: true, updatedAt: 5 } })[id].deleted, true);
+  const before = h.storage.get(HL);
+  assert.throws(() => h.hub.highlights.add("bad id!", quote("x")), /Invalid highlight/);
+  assert.throws(() => h.hub.highlights.add("hl-00000002", quote("")), /Invalid highlight/);
+  assert.throws(() => h.hub.highlights.add("hl-00000002", quote("x".repeat(3001))), /Invalid highlight/);
+  assert.throws(() => h.hub.highlights.add("hl-00000002", quote("x", { page: "Bad Page" })), /Invalid highlight/);
+  assert.equal(h.storage.get(HL), before);
+});
+
+test("highlights sync between devices through Drive, and a removed highlight is not resurrected", async () => {
+  const drive = fakeDrive();
+  const a = harness({ fetch: drive.fetch });
+  const b = harness({ fetch: drive.fetch });
+  await a.connect();
+  await b.connect();
+  const id = "hl-00000003";
+  a.hub.highlights.add(id, quote("gradient descent"));
+  await a.sync();
+  await b.sync();
+  assert.equal(marks(b)[id].exact, "gradient descent");
+  assert.match(b.el("cloud-status").textContent, /^Synced 1 highlight with Google Drive/);
+  b.hub.highlights.remove(id);
+  await b.sync();
+  await a.sync();
+  assert.equal(marks(a)[id].deleted, true);
+  const uploads = drive.uploads().length;
+  await a.sync();
+  assert.equal(drive.uploads().length, uploads);
+  assert.equal(drive.store.size, 2);
+});
+
+test("unreadable local highlights are left untouched by sync, and tracker progress still syncs", async () => {
+  const drive = fakeDrive({ files: [{ name: "study-progress-other.json", appProperties: { studyProgress: "2" },
+    body: { ...bundle({ "py-status": { two: done(5) } }), highlights: { "hl-00000004": { ...quote("remote"), createdAt: 1, updatedAt: 1 } } } }] });
+  const h = harness({ fetch: drive.fetch, initial: { [HL]: "{broken" } });
+  await h.connect();
+  assert.equal(h.visible.two.status, 1);
+  assert.equal(h.storage.get(HL), "{broken");
+  assert.match(h.el("cloud-status").textContent, /could not be read/);
+  assert.throws(() => h.hub.highlights.add("hl-00000005", quote("x")));
+});
+
+test("export and import carry highlights; an invalid highlight rejects the whole backup", async () => {
+  const h = harness();
+  h.hub.highlights.add("hl-00000006", quote("bias variance"));
+  h.el("export-progress").onclick();
+  const file = JSON.parse(await h.exported[0].text());
+  assert.equal(file.highlights["hl-00000006"].exact, "bias variance");
+  assert.match(h.el("local-status").textContent, /and 1 highlight to one backup file/);
+  const g = harness();
+  const load = async value => g.el("progress-file").onchange({ target: { files: [{ size: 100, text: async () => JSON.stringify(value) }], value: "file" } });
+  await load(file);
+  assert.equal(marks(g)["hl-00000006"].exact, "bias variance");
+  const before = JSON.stringify([...g.storage]);
+  await load({ ...bundle({ "py-status": { one: done(9) } }), highlights: { "hl-00000007": { ...quote(""), createdAt: 1, updatedAt: 1 } } });
+  assert.match(g.el("cloud-status").textContent, /Invalid highlight/);
+  assert.equal(JSON.stringify([...g.storage]), before);
+});
+
 const escapeHtml = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;" }[c]));
 
 test("generated pages keep every item, match the shared template and contain no inline code", () => {

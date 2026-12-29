@@ -22,6 +22,13 @@
   const MAX_TRACKERS = 200;
   const MAX_TOKEN_LENGTH = 4096;
   const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
+  // Text highlights from every page live in one key and travel in the same Drive file as tracker progress.
+  const HIGHLIGHTS_KEY = "study-highlights";
+  const HIGHLIGHT_ID = /^[A-Za-z0-9-]{8,64}$/;
+  const MAX_HIGHLIGHTS = 5000;
+  const MAX_QUOTE = 3000;
+  const MAX_CONTEXT = 64;
+  const MAX_LABEL = 200;
 
   function validate(value, tracker) {
     if (!value || value.version !== 1 || value.tracker !== tracker ||
@@ -85,6 +92,57 @@
     return keys.length === Object.keys(b).length && keys.every(key => b[key] && same(a[key], b[key]));
   }
 
+  // A removed highlight is kept as a small tombstone so the removal wins over older copies on other devices.
+  function validateHighlights(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid highlights.");
+    const list = Object.entries(value);
+    if (list.length > MAX_HIGHLIGHTS) throw new Error("Too many highlights.");
+    const text = (v, max, min = 0) => typeof v === "string" && v.length >= min && v.length <= max;
+    const count = v => Number.isSafeInteger(v) && v >= 0;
+    const entries = Object.create(null);
+    for (const [id, h] of list) {
+      if (!HIGHLIGHT_ID.test(id) || !h || typeof h !== "object" || !count(h.updatedAt)) {
+        throw new Error("Invalid highlight: " + id.slice(0, 64));
+      }
+      if (h.deleted === true) {
+        entries[id] = { deleted: true, updatedAt: h.updatedAt };
+        continue;
+      }
+      if (typeof h.page !== "string" || !TRACKER_KEY.test(h.page) || !text(h.pageTitle, MAX_LABEL) ||
+          !text(h.topic, MAX_LABEL) || !text(h.topicTitle, MAX_LABEL) || !text(h.scope, MAX_LABEL, 1) ||
+          !text(h.exact, MAX_QUOTE, 1) || !text(h.prefix, MAX_CONTEXT) || !text(h.suffix, MAX_CONTEXT) ||
+          !count(h.start) || !count(h.createdAt)) {
+        throw new Error("Invalid highlight: " + id.slice(0, 64));
+      }
+      entries[id] = {
+        page: h.page, pageTitle: h.pageTitle, topic: h.topic, topicTitle: h.topicTitle, scope: h.scope,
+        exact: h.exact, prefix: h.prefix, suffix: h.suffix, start: h.start, createdAt: h.createdAt, updatedAt: h.updatedAt
+      };
+    }
+    return entries;
+  }
+  function mergeHighlights(...sources) {
+    const entries = Object.create(null);
+    for (const source of sources) {
+      for (const [id, entry] of Object.entries(source)) {
+        const previous = entries[id];
+        if (!previous || entry.updatedAt > previous.updatedAt ||
+            (entry.updatedAt === previous.updatedAt && entry.deleted && !previous.deleted)) {
+          entries[id] = { ...entry };
+        }
+      }
+    }
+    return entries;
+  }
+  function sameHighlights(a, b) {
+    const ids = Object.keys(a);
+    return ids.length === Object.keys(b).length && ids.every(id => b[id] && JSON.stringify(a[id]) === JSON.stringify(b[id]));
+  }
+  // Older backups and Drive files have no highlights field.
+  const bundleHighlights = value => value && value.version === 2 && value.highlights !== undefined
+    ? validateHighlights(value.highlights) : Object.create(null);
+  const liveHighlights = entries => Object.values(entries).filter(h => !h.deleted).length;
+
   function legacy(value) {
     if (!value || !["a", "b", "c"].every(k => Array.isArray(value[k]))) {
       throw new Error("Invalid legacy progress.");
@@ -110,6 +168,7 @@
     } catch (e) { return false; }
   }
   const plural = n => n + (n === 1 ? " tracker" : " trackers");
+  const highlightCount = n => n + (n === 1 ? " highlight" : " highlights");
   function when(time) {
     const date = new Date(time);
     const clock = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -420,15 +479,68 @@
       return all;
     }
 
+    // Highlights are re-read on every change, so edits made in other tabs are never lost.
+    function loadHighlights() {
+      const raw = localStorage.getItem(HIGHLIGHTS_KEY);
+      if (raw === null) return Object.create(null);
+      const value = JSON.parse(raw);
+      if (!value || value.version !== 1) throw new Error("Saved highlights could not be read.");
+      return validateHighlights(value.entries);
+    }
+    function storeHighlights(entries) {
+      localStorage.setItem(HIGHLIGHTS_KEY, JSON.stringify({ version: 1, entries }));
+    }
+    const announceHighlights = () => {
+      try { document.dispatchEvent(new CustomEvent("study:highlights")); } catch (e) { /* optional */ }
+    };
+    function editHighlight(id, entry) {
+      if (typeof id !== "string" || !HIGHLIGHT_ID.test(id)) throw new Error("Invalid highlight.");
+      const entries = loadHighlights();
+      const previous = entries[id];
+      if (!previous && Object.keys(entries).length >= MAX_HIGHLIGHTS) throw new Error("You have reached the limit of " + MAX_HIGHLIGHTS + " highlights.");
+      const updatedAt = Math.max(Date.now(), previous ? previous.updatedAt + 1 : 0);
+      entries[id] = validateHighlights({ [id]: { ...entry, updatedAt } })[id];
+      storeHighlights(entries);
+      announceHighlights();
+      changed();
+      return entries[id];
+    }
+    const highlights = {
+      list: loadHighlights,
+      add(id, entry) {
+        if (loadHighlights()[id]) throw new Error("That highlight already exists.");
+        return editHighlight(id, { ...entry, deleted: false, createdAt: Date.now() });
+      },
+      remove: id => editHighlight(id, { deleted: true })
+    };
+    // Merges incoming highlights into this browser's, leaving unreadable local highlights untouched.
+    function absorbHighlights(incoming, skipped) {
+      let stored;
+      try { stored = loadHighlights(); }
+      catch (e) { skipped.push("highlights"); return mergeHighlights(incoming); }
+      const merged = mergeHighlights(stored, incoming);
+      if (!sameHighlights(merged, stored)) {
+        try { storeHighlights(merged); }
+        catch (e) { throw new Error("Drive sync stopped because local saving failed. Export a backup first. " + e.message); }
+        announceHighlights();
+      }
+      return merged;
+    }
+
     $("export-progress").onclick = () => {
       const all = snapshot();
-      const url = URL.createObjectURL(new Blob([JSON.stringify({ version: 2, trackers: all }, null, 2)], { type: "application/json" }));
+      let marks = Object.create(null);
+      try { marks = loadHighlights(); } catch (e) { /* unreadable; left out */ }
+      const file = { version: 2, trackers: all };
+      if (Object.keys(marks).length) file.highlights = marks;
+      const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
       const a = document.createElement("a");
       a.href = url;
       a.download = "study-progress-" + new Date().toISOString().slice(0, 10) + ".json";
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      report("local-status", "Exported " + plural(Object.keys(all).length) + " to one backup file.");
+      const live = liveHighlights(marks);
+      report("local-status", "Exported " + plural(Object.keys(all).length) + (live ? " and " + highlightCount(live) : "") + " to one backup file.");
     };
     $("import-progress").onclick = () => $("progress-file").click();
     $("progress-file").onchange = async event => {
@@ -436,12 +548,16 @@
       if (!file) return;
       try {
         if (file.size > MAX_BACKUP_BYTES) throw new Error("Backup exceeds the 5 MB limit.");
-        const imported = validateAll(JSON.parse(await file.text()));
+        const value = JSON.parse(await file.text());
+        const imported = validateAll(value);
+        const marks = bundleHighlights(value);
         const keys = Object.keys(imported);
         const items = keys.reduce((n, key) => n + Object.keys(imported[key]).length, 0);
-        if (!root.confirm("Merge this backup (" + plural(keys.length) + ", " + items + " items) into your progress? Newer item changes win. Export your current progress first if needed.")) return;
+        const live = liveHighlights(marks);
+        if (!root.confirm("Merge this backup (" + plural(keys.length) + ", " + items + " items" + (live ? ", " + highlightCount(live) : "") + ") into your progress? Newer item changes win. Export your current progress first if needed.")) return;
         const skipped = [];
         for (const key of keys) saveLocal(key, imported[key], skipped);
+        if (Object.keys(marks).length) absorbHighlights(marks, skipped);
         markDirty();
         if (skipped.length) throw new Error("Backup merged, except " + skipped.join(", ") + ": local progress there could not be read and was left unchanged.");
         report("cloud-status", connected() ? "Backup merged. Syncing to Google Drive..." : "Backup merged in this browser.", "ok");
@@ -482,8 +598,10 @@
       return files.filter(file => file && typeof file.id === "string" && file.id);
     }
     const download = file => request(API + "/" + encodeURIComponent(file.id) + "?alt=media");
-    function upload(own, name, all) {
-      const body = JSON.stringify({ version: 2, trackers: all });
+    function upload(own, name, all, marks) {
+      const file = { version: 2, trackers: all };
+      if (Object.keys(marks).length) file.highlights = marks;
+      const body = JSON.stringify(file);
       if (own) {
         return request(UPLOAD + "/" + encodeURIComponent(own.id) + "?uploadType=media",
           { method: "PATCH", headers: { "Content-Type": "application/json" }, body });
@@ -502,14 +620,17 @@
       const ownName = "study-progress-" + deviceId + ".json";
       const remote = Object.create(null);
       const ownLegacy = [];
-      let own = null, ownTrackers = null;
+      let own = null, ownTrackers = null, ownHighlights = null, remoteHighlights = Object.create(null);
       for (const file of await listFiles()) {
         const props = file.appProperties || {};
         const tracker = props[TRACKER_PROPERTY];
         let found;
         if (props[BUNDLE_PROPERTY] === BUNDLE_VERSION) {
-          found = validateAll(await download(file));
-          if (!own && file.name === ownName) { own = file; ownTrackers = found; }
+          const value = await download(file);
+          found = validateAll(value);
+          const marks = bundleHighlights(value);
+          remoteHighlights = mergeHighlights(remoteHighlights, marks);
+          if (!own && file.name === ownName) { own = file; ownTrackers = found; ownHighlights = marks; }
         } else if (typeof tracker === "string" && TRACKER_KEY.test(tracker)) {
           found = Object.create(null);
           found[tracker] = validate(await download(file), tracker);
@@ -527,7 +648,9 @@
         const entries = saveLocal(key, remote[key] || Object.create(null), skipped);
         if (Object.keys(entries).length) all[key] = entries;
       }
-      if (!(ownTrackers && sameAll(ownTrackers, all)) && (own || Object.keys(all).length)) await upload(own, ownName, all);
+      const marks = absorbHighlights(remoteHighlights, skipped);
+      const unchanged = ownTrackers && sameAll(ownTrackers, all) && sameHighlights(ownHighlights, marks);
+      if (!unchanged && (own || Object.keys(all).length || Object.keys(marks).length)) await upload(own, ownName, all, marks);
       for (const file of ownLegacy) {
         try { await request(API + "/" + encodeURIComponent(file.id), { method: "DELETE" }); }
         catch (e) { /* its data is already in this browser's file; retried on the next sync */ }
@@ -535,7 +658,7 @@
       const dirtyNow = read(DIRTY_KEY);
       if (dirtyNow === dirtyAtStart) write(DIRTY_KEY, null);
       write(SYNCED_KEY, String(Date.now()));
-      return { count: Object.keys(all).length, skipped, newer: dirtyNow !== null && dirtyNow !== dirtyAtStart };
+      return { count: Object.keys(all).length, highlights: liveHighlights(marks), skipped, newer: dirtyNow !== null && dirtyNow !== dirtyAtStart };
     }
     function sync() {
       clearTimeout(timer);
@@ -554,7 +677,8 @@
         finally { busy = false; controls(); }
         if (!result) return;
         const time = when(Date.now());
-        const done = result.count ? "Synced " + plural(result.count) + " with Google Drive " + time : "Synced with Google Drive " + time + ". There is no progress yet";
+        const synced = [result.count && plural(result.count), result.highlights && highlightCount(result.highlights)].filter(Boolean).join(" and ");
+        const done = synced ? "Synced " + synced + " with Google Drive " + time : "Synced with Google Drive " + time + ". There is no progress yet";
         if (result.skipped.length) {
           report("cloud-status", done + ", but local progress for " + result.skipped.join(", ") + " could not be read in this browser and was left unchanged. Export a backup.", "error");
         } else if (result.newer) {
@@ -665,6 +789,7 @@
     // Sign-in, sign-out and syncs in one tab show up in every other open tab of the site.
     root.addEventListener("storage", event => {
       if (page && event.key === page.localKey && event.newValue) page.fromStorage(event.newValue);
+      if (event.key === HIGHLIGHTS_KEY || event.key === null) announceHighlights();
       if (event.key !== null && event.key !== SESSION_KEY && event.key !== HINT_KEY && event.key !== SYNCED_KEY) return;
       const was = connected();
       loadSession();
@@ -692,10 +817,10 @@
       }
     }
     prepare();
-    return { mount: mountTracker, sync, idle: () => current };
+    return { mount: mountTracker, sync, idle: () => current, highlights };
   }
 
-  root.StudyProgress = { validate, validateAll, merge, legacy, start, mount };
+  root.StudyProgress = { validate, validateAll, merge, legacy, validateHighlights, mergeHighlights, start, mount };
   // Pages that load config.js get the shared account controls without any page-specific code.
   if (typeof document !== "undefined" && typeof document.addEventListener === "function" && root.STUDY_CONFIG) {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => start());
